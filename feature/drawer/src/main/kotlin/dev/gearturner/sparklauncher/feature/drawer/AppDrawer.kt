@@ -3,8 +3,6 @@ package dev.gearturner.sparklauncher.feature.drawer
 import dev.gearturner.sparklauncher.core.apps.dotKey
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
-import android.view.RoundedCorner
-import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -18,10 +16,20 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import dev.gearturner.sparklauncher.core.ui.LargeSheetMaxWidth
+import dev.gearturner.sparklauncher.core.ui.rememberScreenCorners
+import dev.gearturner.sparklauncher.core.ui.sheetTopShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -46,9 +54,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,13 +67,11 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Velocity
@@ -117,25 +123,6 @@ private val TopHitCorner = 24.dp
 
 // concentric with the pill shaped search bar, so the band around it reads as uniform at the corners too
 private val DrawerCornerRadius = SearchBarHeight / 2 + SearchBarInset
-
-// how many corner radii from the top of the screen the drawer's corners start flattening
-private const val CornerMorphSpan = 2f
-
-private fun morph(from: Float, to: Float, fraction: Float): Float = from + (to - from) * fraction
-
-/** the display's top corner radii in pixels for the current rotation; zero on screens with square corners */
-private data class ScreenCorners(val topStart: Float, val topEnd: Float) {
-    companion object {
-        fun of(view: View): ScreenCorners {
-            val display = view.display ?: return ScreenCorners(0f, 0f)
-            val left = display.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
-            val right = display.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius?.toFloat() ?: 0f
-            // start and end swap sides in right to left layouts
-            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
-            return if (rtl) ScreenCorners(right, left) else ScreenCorners(left, right)
-        }
-    }
-}
 
 @Composable
 fun AppDrawer(
@@ -213,91 +200,107 @@ fun AppDrawer(
     val closeOnOverscroll = remember(drawer) { DrawerNestedScroll(drawer) }
     val headerDrag = rememberDraggableState { delta -> drawer.dragBy(-delta) }
     val statusBars = WindowInsets.statusBars
-    val view = LocalView.current
-    // the configuration key rereads the corners after a rotation or a fold moves them
-    val screenCorners = remember(view, LocalConfiguration.current) { ScreenCorners.of(view) }
+    val screenCorners = rememberScreenCorners()
     val drawerCornerPx = with(LocalDensity.current) { DrawerCornerRadius.toPx() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                translationY = (1f - drawer.value) * size.height
-                alpha = (drawer.value * 2f).coerceAtMost(1f)
-                // a rounded sheet pressed against a square screen corner leaves wallpaper peeking
-                // through, so the corners flatten into the screen's own as the sheet reaches the top
-                val reach = (translationY / (drawerCornerPx * CornerMorphSpan)).coerceIn(0f, 1f)
-                shape = RoundedCornerShape(
-                    topStart = morph(screenCorners.topStart, drawerCornerPx, reach),
-                    topEnd = morph(screenCorners.topEnd, drawerCornerPx, reach),
-                )
-                clip = true
-            }
-            .nestedScroll(closeOnOverscroll),
-    ) {
-        // a surface sets the theme's text color and swallows touches, so home icons below never react
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f), modifier = Modifier.fillMaxSize()) {}
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarClearance(drawer, statusBars),
-        ) {
-            SearchField(
-                state = searchState,
-                onSubmit = { state.topHit?.let(viewModel::open) },
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // past the cap the sheet no longer reaches the screen's corners, so it keeps its own rounding
+        val narrow = maxWidth > LargeSheetMaxWidth
+        if (narrow && !draggingFromDrawer) {
+            // the home screen beside a narrow sheet stays out of reach while it is open: a tap there
+            // closes the drawer, and a drag there moves it like a drag on the search bar does
+            Box(
                 modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(drawer) { detectTapGestures { drawer.close() } }
                     .draggable(
                         state = headerDrag,
                         orientation = Orientation.Vertical,
                         onDragStopped = { velocity -> drawer.settle(-velocity) },
-                    )
-                    .padding(SearchBarInset)
-                    .focusRequester(searchFocus),
+                    ),
             )
-            if (searchOnly && state.query.isBlank()) {
-                Text(
-                    text = stringResource(R.string.drawer_search_only_hint),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                )
-            }
-            if (state.entries.isEmpty() && state.results.isEmpty && state.query.isNotBlank()) {
-                Text(
-                    text = stringResource(R.string.drawer_no_results, state.query),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                )
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(state.settings.drawerColumns),
-                state = gridState,
-                contentPadding = PaddingValues(
-                    start = 8.dp,
-                    end = 8.dp,
-                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
-                ),
-                modifier = Modifier.fillMaxSize(),
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                // a narrow sheet floats over home rather than replacing it, so it stops below the status
+                // bar instead of running up behind the clock and icons
+                .then(if (narrow) Modifier.windowInsetsPadding(statusBars.only(WindowInsetsSides.Top)) else Modifier)
+                .widthIn(max = LargeSheetMaxWidth)
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = (1f - drawer.value) * size.height
+                    alpha = (drawer.value * 2f).coerceAtMost(1f)
+                    shape = sheetTopShape(narrow, drawerCornerPx, screenCorners, translationY)
+                    clip = true
+                }
+                .nestedScroll(closeOnOverscroll),
+        ) {
+            // a surface sets the theme's text color and swallows touches, so home icons below never react
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f), modifier = Modifier.fillMaxSize()) {}
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // a narrow sheet already sits below the status bar, so it needs no clearance of its own
+                    .then(if (narrow) Modifier else Modifier.statusBarClearance(drawer, statusBars)),
             ) {
-                val topHit = state.topHit
-                state.results.calculation?.let { calculatorRow(state.query.trim(), it) }
-                val shown = if (searchOnly && state.query.isBlank()) emptyList() else state.entries
-                itemsIndexed(shown, key = { _, entry -> entry.app.key.toString() }) { index, entry ->
-                    DrawerItem(
-                        entry = entry,
-                        topHit = index == 0 && topHit is TopHit.App,
-                        iconScale = state.settings.iconScale,
-                        showLabels = state.settings.showDrawerLabels,
-                        viewModel = viewModel,
-                        drawer = drawer,
+                SearchField(
+                    state = searchState,
+                    onSubmit = { state.topHit?.let(viewModel::open) },
+                    modifier = Modifier
+                        .draggable(
+                            state = headerDrag,
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { velocity -> drawer.settle(-velocity) },
+                        )
+                        .padding(SearchBarInset)
+                        .focusRequester(searchFocus),
+                )
+                if (searchOnly && state.query.isBlank()) {
+                    Text(
+                        text = stringResource(R.string.drawer_search_only_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
                     )
                 }
-                searchSections(state.results, topHit, viewModel)
+                if (state.entries.isEmpty() && state.results.isEmpty && state.query.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.drawer_no_results, state.query),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                    )
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(state.columns),
+                    state = gridState,
+                    contentPadding = PaddingValues(
+                        start = 8.dp,
+                        end = 8.dp,
+                        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    val topHit = state.topHit
+                    state.results.calculation?.let { calculatorRow(state.query.trim(), it) }
+                    val shown = if (searchOnly && state.query.isBlank()) emptyList() else state.entries
+                    itemsIndexed(shown, key = { _, entry -> entry.app.key.toString() }) { index, entry ->
+                        DrawerItem(
+                            entry = entry,
+                            topHit = index == 0 && topHit is TopHit.App,
+                            iconScale = state.settings.iconScale,
+                            showLabels = state.settings.showDrawerLabels,
+                            viewModel = viewModel,
+                            drawer = drawer,
+                        )
+                    }
+                    searchSections(state.results, topHit, viewModel)
+                }
             }
         }
     }

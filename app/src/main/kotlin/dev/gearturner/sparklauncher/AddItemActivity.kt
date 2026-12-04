@@ -52,6 +52,7 @@ import dev.gearturner.sparklauncher.core.apps.AppsRepository
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.icons.IconRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
+import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
 import dev.gearturner.sparklauncher.core.data.ShortcutPlacement
 import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
@@ -61,6 +62,9 @@ import dev.gearturner.sparklauncher.core.model.AppShortcut
 import dev.gearturner.sparklauncher.core.model.DropPlan
 import dev.gearturner.sparklauncher.core.model.DropTarget
 import dev.gearturner.sparklauncher.core.model.Dragged
+import dev.gearturner.sparklauncher.core.model.GridProfile
+import dev.gearturner.sparklauncher.core.model.LauncherSettings
+import dev.gearturner.sparklauncher.core.model.fitGrid
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
 import dev.gearturner.sparklauncher.core.model.SwipeDirection
 import dev.gearturner.sparklauncher.core.model.SwipeTarget
@@ -99,6 +103,8 @@ class AddItemActivity : ComponentActivity() {
     @Inject lateinit var workspace: WorkspaceRepository
 
     @Inject lateinit var settings: SettingsRepository
+
+    @Inject lateinit var screens: ScreenClassSource
 
     @Inject lateinit var widgetHost: WidgetHostManager
 
@@ -169,7 +175,7 @@ class AddItemActivity : ComponentActivity() {
                     .padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val (cellWidth, cellHeight) = approximateCellDp()
+                val (cellWidth, cellHeight) = approximateCellDp(LauncherSettings().grid(screens.screenClass.value))
                 WidgetPreview(provider, (cellWidth * 2).dp, (cellHeight * 2).dp, 160.dp)
             }
         }
@@ -278,8 +284,8 @@ class AddItemActivity : ComponentActivity() {
             } else {
                 val label = pinned.shortLabel?.toString().orEmpty().ifEmpty { pinned.id }
                 val shortcut = AppShortcut(ShortcutKey(pinned.`package`, pinned.id, serial), label, null, pinned.rank, true)
-                val current = settings.current()
-                messageFor(placement.addAccepted(shortcut, owner, current.homeColumns, current.homeRows))
+                val grid = currentGrid()
+                messageFor(placement.addAccepted(shortcut, owner, grid.homeColumns, grid.homeRows))
             }
             finishWith(message)
         }
@@ -343,11 +349,11 @@ class AddItemActivity : ComponentActivity() {
     /** binds first, then hands the id back to the requesting app, then finds the widget a spot */
     private fun acceptWidget(request: LauncherApps.PinItemRequest, provider: WidgetProvider) {
         lifecycleScope.launch {
-            val current = settings.current()
-            val (cellWidth, cellHeight) = approximateCellDp(current.homeColumns, current.homeRows)
-            val cells = defaultSpan(provider.sizeSpec, cellWidth, cellHeight, current.homeColumns, current.homeRows)
+            val grid = currentGrid()
+            val (cellWidth, cellHeight) = approximateCellDp(grid)
+            val cells = defaultSpan(provider.sizeSpec, cellWidth, cellHeight, grid.homeColumns, grid.homeRows)
             val span = Span(cells.x * SUBGRID, cells.y * SUBGRID)
-            val spot = workspace.firstFreeDesktopSpot(span.x, span.y, current.homeColumns, current.homeRows)
+            val spot = workspace.firstFreeDesktopSpot(span.x, span.y, grid.homeColumns, grid.homeRows)
             if (spot == null) return@launch finishWith(R.string.add_shortcut_no_space)
             // the app configured its widget before asking, so its setup screen is skipped
             val appWidgetId = widgetBinder.bindAndConfigure(provider.info, needsConfiguration = false)
@@ -360,9 +366,9 @@ class AddItemActivity : ComponentActivity() {
             val plan = workspace.drop(
                 Dragged.NewWidget(provider.key, appWidgetId, span),
                 DropTarget.Desktop(spot.page, spot.cellX, spot.cellY),
-                current.homeColumns,
-                current.homeRows,
-                current.dockSlots,
+                grid.homeColumns,
+                grid.homeRows,
+                grid.dockSlots,
             )
             if (plan !is DropPlan.Place) widgetHost.delete(appWidgetId)
             finishWith(if (plan is DropPlan.Place) R.string.add_shortcut_added else R.string.add_shortcut_no_space)
@@ -373,10 +379,20 @@ class AddItemActivity : ComponentActivity() {
      * this screen has no home grid to measure, so cells are estimated from the display the same
      * way home divides it: full width by columns, and the height left after bars and dock by rows
      */
-    private fun approximateCellDp(columns: Int = DEFAULT_COLUMNS, rows: Int = DEFAULT_ROWS): Pair<Float, Float> {
+    private fun approximateCellDp(grid: GridProfile): Pair<Float, Float> {
         val config = resources.configuration
-        return (config.screenWidthDp - 16f) / columns to (config.screenHeightDp - RESERVED_HEIGHT_DP) / rows
+        val fit = fitGrid(
+            width = config.screenWidthDp.toFloat(),
+            height = config.screenHeightDp - RESERVED_HEIGHT_DP,
+            columns = grid.homeColumns,
+            rows = grid.homeRows,
+            minInset = GRID_PADDING_DP,
+        )
+        return fit.cellWidth to fit.cellHeight
     }
+
+    /** this screen shows over another app, but it sits on the same display, so its class is home's */
+    private suspend fun currentGrid(): GridProfile = settings.current().grid(screens.screenClass.value)
 
     private inline fun acceptSafely(accept: () -> Boolean): Boolean = try {
         accept()
@@ -412,8 +428,8 @@ class AddItemActivity : ComponentActivity() {
     private companion object {
         const val TAG = "AddItemActivity"
         val ICON_PLATE = 88.dp
-        const val DEFAULT_COLUMNS = 4
-        const val DEFAULT_ROWS = 5
+        // matches the side padding home keeps around its grid
+        const val GRID_PADDING_DP = 8f
         // status bar, page dots, dock, and nav bar together take roughly this much height
         const val RESERVED_HEIGHT_DP = 220f
     }

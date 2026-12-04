@@ -6,6 +6,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import dev.gearturner.sparklauncher.core.ui.sheetTopShape
+import dev.gearturner.sparklauncher.core.ui.rememberScreenCorners
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import dev.gearturner.sparklauncher.core.ui.LargeSheetMaxWidth
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,9 +50,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +87,12 @@ import dev.gearturner.sparklauncher.core.ui.rememberAppIcon
 
 private val PreviewBox = 160.dp
 
+/** the space above the header row and between it and the search field */
+private val HeaderGap = 8.dp
+
+/** the rounding of the sheet's top corners while it slides, and always when it is narrower than the screen */
+private val SheetCorner = 28.dp
+
 /**
  * lists every widget by app. tapping one adds it to the first free spot; long pressing and
  * dragging carries it onto home. it lives in the launcher window, not a dialog, so a drag that
@@ -94,7 +111,9 @@ fun WidgetPicker(
     val progress = remember { Animatable(0f) }
     val motion = MaterialTheme.motionScheme
     LaunchedEffect(controller.isOpen) {
-        if (controller.isOpen) progress.animateTo(1f, motion.defaultSpatialSpec()) else progress.animateTo(0f, motion.fastSpatialSpec())
+        // opening uses the slow spring so the sheet reads as arriving rather than snapping in; closing
+        // stays quick so dismissing never feels sluggish
+        if (controller.isOpen) progress.animateTo(1f, motion.slowSpatialSpec()) else progress.animateTo(0f, motion.fastSpatialSpec())
     }
     // a widget lifted out of the picker closes it at once, so the sheet never slides past the drag
     LaunchedEffect(draggingFromPicker) { if (draggingFromPicker) progress.snapTo(0f) }
@@ -107,22 +126,41 @@ fun WidgetPicker(
     LaunchedEffect(search) { snapshotFlow { search.text.toString() }.collect(viewModel::setQuery) }
     BackHandler(enabled = controller.isOpen) { controller.close() }
 
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // on a wide screen the sheet is capped and centered, with home showing at its sides
+    val narrow = maxWidth > LargeSheetMaxWidth
+    if (narrow && controller.isOpen && !draggingFromPicker) {
+        // home beside the sheet stays out of reach while it is open; a tap there closes the picker
+        Box(modifier = Modifier.fillMaxSize().pointerInput(controller) { detectTapGestures { controller.close() } })
+    }
+    val corner = with(LocalDensity.current) { SheetCorner.toPx() }
+    val screenCorners = rememberScreenCorners()
     // a surface sets the theme's text color and swallows touches, so nothing behind it reacts
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            // a narrow sheet floats over home rather than replacing it, so it stops below the status bar
+            // instead of running up behind the clock and icons; this also covers the content's own
+            // status bar padding, which then has nothing left to add
+            .then(if (narrow) Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)) else Modifier)
+            .widthIn(max = LargeSheetMaxWidth)
             .fillMaxSize()
             .graphicsLayer {
                 // a spring overshoot past fully open would lift the sheet off the bottom edge
                 translationY = (1f - progress.value.coerceIn(0f, 1f)) * size.height
                 alpha = if (draggingFromPicker) 0f else 1f
+                shape = sheetTopShape(narrow, corner, screenCorners, translationY)
+                clip = true
             },
     ) {
     Column(modifier = Modifier.statusBarsPadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                // equal space above and below, so the title and close button sit centered between the
+                // top of the sheet and the top of the search field
+                .padding(start = 20.dp, end = 8.dp, top = HeaderGap, bottom = HeaderGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -148,7 +186,7 @@ fun WidgetPicker(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         )
         if (groups.isEmpty()) {
             Text(
@@ -165,6 +203,7 @@ fun WidgetPicker(
                 WidgetGroupRow(group, controller, dragController, onAdd)
             }
         }
+    }
     }
     }
 }

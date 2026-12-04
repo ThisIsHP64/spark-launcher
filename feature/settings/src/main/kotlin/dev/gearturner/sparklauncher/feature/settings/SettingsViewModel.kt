@@ -21,6 +21,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
+import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
 import dev.gearturner.sparklauncher.core.model.AppOverride
 import kotlinx.coroutines.flow.combine
@@ -28,7 +29,9 @@ import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
 import dev.gearturner.sparklauncher.core.icons.IconPackInfo
 import dev.gearturner.sparklauncher.core.icons.IconPackRepository
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.GridProfile
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
+import dev.gearturner.sparklauncher.core.model.ScreenClass
 import java.text.Collator
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +54,7 @@ class SettingsViewModel @Inject constructor(
     private val shortcuts: ShortcutsRepository,
     private val shortcutPlacement: ShortcutPlacement,
     @ApplicationContext private val context: Context,
+    screens: ScreenClassSource,
 ) : ViewModel() {
 
     private val _serviceEnabled = MutableStateFlow(false)
@@ -183,12 +187,17 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.update(transform) }
     }
 
-    /** grid changes also rearrange the layouts so no item is left outside the new grid */
-    fun updateGrid(transform: (LauncherSettings) -> LauncherSettings) {
+    /** the size class of the screen settings is open on, whose grid the grid controls edit */
+    val screenClass: StateFlow<ScreenClass> = screens.screenClass
+
+    /**
+     * changes the grid of [screenClass] and rearranges that class's layouts so no item is left
+     * outside the new grid; the other class keeps its own grid and layouts untouched
+     */
+    fun updateGrid(screenClass: ScreenClass, transform: (GridProfile) -> GridProfile) {
         viewModelScope.launch {
-            repository.update(transform)
-            val next = repository.current()
-            workspace.reflow(next.homeColumns, next.homeRows, next.dockSlots)
+            repository.update { it.withGrid(screenClass, transform(it.grid(screenClass))) }
+            workspace.reflow(screenClass, repository.current().grid(screenClass))
         }
     }
 

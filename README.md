@@ -25,6 +25,7 @@ Spark Launcher is my take on the perfect Android launcher: fast and clean in the
 - A slide-up app drawer **or** an all-apps-on-home layout, switchable at any time. Each layout is kept separately, so switching back restores the other one
 - Custom home grids from 3 to 8 columns and 3 to 9 rows, drawer grids from 3 to 7 columns, icon sizes from 70 to 130 percent, and labels that can be hidden or wrapped onto two lines
 - Optional half cell (subgrid) positioning, so icons and widgets can sit between grid cells
+- Foldables and tablets: phone sized screens (including a closed foldable) and large screens (an open foldable or a tablet) each keep their own grid and their own layout, so folding or unfolding never moves anything. The first time you use a large screen, its layout starts as a copy of your phone layout. Large screens default to a 6 by 5 grid, can rotate, keep cells in proportion in landscape, center the dock under the grid, and open the drawer and widget picker as narrower centered sheets
 - Folders with multiple pages, inline renaming, and drag and drop in and out
 - Long press menus with app shortcuts, swipe actions, rename, change icon, app info, uninstall, and remove, plus a menu on empty space for widgets, wallpaper, and Spark Settings
 - Per icon swipe actions: give any app icon its own swipe up and swipe down, each opening an app, one of an app's shortcuts, or a pinned shortcut such as a website. Icons without a swipe action keep the normal home swipes, so your gestures are never blocked

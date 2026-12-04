@@ -84,6 +84,8 @@
     <string name="settings_section_grid">Grid and icon size</string>
     <string name="settings_section_labels">Labels and dots</string>
     <string name="settings_grid_preview">Grid of %1$d columns by %2$d rows with %3$d dock icons</string>
+    <string name="settings_grid_for_compact">For phone sized screens, including a closed foldable</string>
+    <string name="settings_grid_for_large">For large screens, such as an open foldable or a tablet</string>
     <string name="settings_drawer_preview">Drawer of %1$d columns</string>
     <string name="settings_drawer_preview_labels">Drawer of %1$d columns with labels</string>
     <string name="settings_columns">Columns</string>
@@ -97,6 +99,8 @@
     <string name="settings_subgrid_summary">Place icons and widgets between grid cells</string>
     <string name="settings_dots">Notification dots</string>
     <string name="settings_dots_summary">Show a dot on apps with notifications</string>
+    <string name="settings_page_indicator">Page indicator</string>
+    <string name="settings_page_indicator_summary">Show dots below home for each page</string>
     <string name="settings_dots_access_title">Allow notification access</string>
     <string name="settings_dots_access_body">Dots need notification access. Spark only checks which apps have notifications; it never reads or keeps what they say.</string>
     <string name="settings_dots_access_open">Open settings</string>

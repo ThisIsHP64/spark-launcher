@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.ui.unit.IntOffset
 import dev.gearturner.sparklauncher.core.model.Span
 import dev.gearturner.sparklauncher.core.model.SUBGRID
+import dev.gearturner.sparklauncher.core.model.dockSlotWidth
+import dev.gearturner.sparklauncher.core.model.fitGrid
 import dev.gearturner.sparklauncher.core.ui.LocalWidgetPicker
 import dev.gearturner.sparklauncher.feature.widgets.LocalWidgetBinder
 import dev.gearturner.sparklauncher.feature.widgets.WidgetBinder
@@ -58,6 +60,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -112,6 +116,8 @@ fun HomeScreen(
     }
     val iconRegistry = LocalHomeIconRegistry.current
     val geometry = remember { HomeGeometry() }
+    // the dock lines its slots up under the home columns, which are fitted to the pager's size
+    var pagerSize by remember { mutableStateOf(IntSize.Zero) }
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     var openFolder by remember { mutableStateOf<OpenFolder?>(null) }
     val folderDrag = remember { FolderDrag() }
@@ -330,10 +336,11 @@ fun HomeScreen(
             ) {
                 if (!state.loading) {
                     val iconSize = BaseIconSize * state.settings.iconScale
-                    geometry.columns = state.settings.homeColumns
-                    geometry.rows = state.settings.homeRows
-                    geometry.dockSlots = state.settings.dockSlots
-                    geometry.gridPaddingPx = with(density) { GridPadding.toPx() }
+                    val grid = state.grid
+                    geometry.columns = grid.homeColumns
+                    geometry.rows = grid.homeRows
+                    geometry.dockSlots = grid.dockSlots
+                    geometry.minInsetPx = with(density) { GridPadding.toPx() }
                     geometry.subgrid = state.settings.subgridPositioning
                     geometry.iconAt = { page, x, y ->
                         // the dragged icon still sits in its old spot, and must not catch its own drop
@@ -349,6 +356,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .onSizeChanged { pagerSize = it }
                             .onGloballyPositioned {
                                 geometry.pagerBounds = it.boundsInRoot()
                                 // the picker sizes previews and dragged widgets from the real cell size
@@ -367,8 +375,8 @@ fun HomeScreen(
                     ) { page ->
                         PageGrid(
                             tiles = state.pages.getOrNull(page).orEmpty(),
-                            columns = state.settings.homeColumns,
-                            rows = state.settings.homeRows,
+                            columns = grid.homeColumns,
+                            rows = grid.homeRows,
                             iconSize = iconSize,
                             showLabels = state.settings.showHomeLabels,
                             viewModel = viewModel,
@@ -382,11 +390,17 @@ fun HomeScreen(
                             },
                         )
                     }
-                    PageIndicator(pagerState)
-                    if (state.settings.dockSlots > 0) {
+                    if (state.settings.showPageIndicator) PageIndicator(pagerState)
+                    if (grid.dockSlots > 0) {
+                        // fitted from the pager's last measured size, so the slots line up under the columns
+                        val slotWidth = pagerSize.takeIf { it.width > 0 && it.height > 0 }?.let { size ->
+                            val fit = fitGrid(size.width.toFloat(), size.height.toFloat(), grid.homeColumns, grid.homeRows, geometry.minInsetPx)
+                            with(density) { dockSlotWidth(fit, grid.dockSlots).toDp() }
+                        }
                         Dock(
                             tiles = state.dock,
-                            slots = state.settings.dockSlots,
+                            slots = grid.dockSlots,
+                            slotWidth = slotWidth,
                             iconSize = iconSize,
                             viewModel = viewModel,
                             onBounds = { geometry.dockBounds = it },

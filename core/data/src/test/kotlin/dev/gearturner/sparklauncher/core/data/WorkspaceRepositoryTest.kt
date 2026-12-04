@@ -10,6 +10,8 @@ import dev.gearturner.sparklauncher.core.model.Container
 import dev.gearturner.sparklauncher.core.model.DropPlan
 import dev.gearturner.sparklauncher.core.model.DropTarget
 import dev.gearturner.sparklauncher.core.model.Dragged
+import dev.gearturner.sparklauncher.core.model.GridProfile
+import dev.gearturner.sparklauncher.core.model.ScreenClass
 import dev.gearturner.sparklauncher.core.model.ItemType
 import dev.gearturner.sparklauncher.core.model.Span
 import dev.gearturner.sparklauncher.core.model.WidgetOptions
@@ -38,11 +40,21 @@ class WorkspaceRepositoryTest {
     private lateinit var db: SparkDatabase
     private lateinit var repository: WorkspaceRepository
     private val mode = MutableStateFlow(LayoutId.DRAWER)
+    private val grids = mutableMapOf(
+        ScreenClass.COMPACT to GridProfile(homeColumns = 4, homeRows = 5, dockSlots = 4, drawerColumns = 4),
+        ScreenClass.LARGE to GridProfile(homeColumns = 6, homeRows = 5, dockSlots = 6, drawerColumns = 6),
+    )
+    private val seeded = mutableSetOf<LayoutId>()
 
-    /** the mode switch, without a settings store behind it */
+    /** the mode and screen switch, without a settings store behind it */
     private val activeLayout = object : ActiveLayout {
         override val layout = mode
         override suspend fun current() = mode.value
+        override suspend fun grid(layout: LayoutId) = grids.getValue(layout.screenClass)
+        override suspend fun isSeeded(layout: LayoutId) = layout in seeded
+        override suspend fun markSeeded(layout: LayoutId) {
+            seeded += layout
+        }
     }
 
     private fun app(name: String) = AppKey("com.example.$name", "com.example.$name.Main", 0)
@@ -136,6 +148,8 @@ class WorkspaceRepositoryTest {
         val work = ShortcutKey(owner.packageName, "work", 0)
         repository.addShortcutToDesktop(home, owner, "Home", 4, 5)
         repository.addShortcutToDesktop(work, owner, "Work", 4, 5)
+        // already set up and empty, so it holds only what is added below rather than a copy
+        seeded += LayoutId.HOME
         mode.value = LayoutId.HOME
         repository.addShortcutToDesktop(home, owner, "Home", 4, 5)
         assertEquals(setOf(home, work), repository.placedShortcutKeys.first())
@@ -235,7 +249,7 @@ class WorkspaceRepositoryTest {
         repository.addAppToDesktop(app("b"), 4, 5)
         repository.drop(Dragged.Existing(a), DropTarget.Desktop(0, 2, 0), 4, 5, 4)
 
-        repository.syncHomeOnly(listOf(app("a"), app("b"), app("c")), 4, 5)
+        repository.syncHomeOnly(LayoutId.HOME, listOf(app("a"), app("b"), app("c")), 4, 5)
         mode.value = LayoutId.HOME
         val home = repository.items.first()
         // the folder came along with both apps inside, and the missing app was added
@@ -254,7 +268,7 @@ class WorkspaceRepositoryTest {
     fun aWidgetSharedByBothLayoutsKeepsItsIdUntilBothRemoveIt() = runTest {
         val provider = AppKey("com.example.clock", "com.example.clock.Widget", 0)
         repository.drop(Dragged.NewWidget(provider, 55, Span(2, 1)), DropTarget.Desktop(0, 0, 0), 4, 5, 4)
-        repository.syncHomeOnly(emptyList(), 4, 5)
+        repository.syncHomeOnly(LayoutId.HOME, emptyList(), 4, 5)
 
         val released = mutableListOf<Int>()
         val collector = backgroundScope.launch { repository.releasedWidgetIds.collect { released += it } }
@@ -273,7 +287,7 @@ class WorkspaceRepositoryTest {
     @Test
     fun reflowFitsEveryLayoutIntoASmallerGrid() = runTest {
         repeat(6) { repository.addAppToDesktop(app("r$it"), 3, 2) }
-        repository.reflow(columns = 2, rows = 2, dockSlots = 4)
+        repository.reflow(ScreenClass.COMPACT, GridProfile(homeColumns = 2, homeRows = 2, dockSlots = 4, drawerColumns = 4))
         val placements = repository.items.first().map { it.placement }
         assertTrue(placements.all { it.cellX + it.spanX <= 4 && it.cellY + it.spanY <= 4 })
         assertEquals(6, placements.distinct().size)
@@ -285,19 +299,106 @@ class WorkspaceRepositoryTest {
         repository.addAppToDesktop(app("b"), 4, 5)
         repository.drop(Dragged.Existing(a), DropTarget.Desktop(0, 2, 0), 4, 5, 4)
         val c = (repository.addAppToDesktop(app("c"), 4, 5) as AddResult.Added).item
-        val folder = repository.items.first().single { it.type == ItemType.FOLDER }
         repository.drop(Dragged.Existing(c), DropTarget.Desktop(0, 2, 0), 4, 5, 4)
 
-        fun names(items: List<WorkspaceItem>) =
-            items.filter { it.container == Container.Folder(folder.id) }.sortedBy { it.placement.cellX }.map { it.app!!.packageName }
+        // a copied layout gives its folder a new id, so the folder is looked up in each layout
+        fun names(items: List<WorkspaceItem>): List<String> {
+            val folderId = items.single { it.type == ItemType.FOLDER }.id
+            return items.filter { it.container == Container.Folder(folderId) }.sortedBy { it.placement.cellX }.map { it.app!!.packageName }
+        }
         assertEquals(listOf("com.example.b", "com.example.a", "com.example.c"), names(repository.items.first()))
+
+        // the home only layout is set up as a copy now, before the reorder
+        mode.value = LayoutId.HOME
+        repository.items.first()
+        mode.value = LayoutId.DRAWER
 
         repository.reorderInFolder(c.id, 0)
         assertEquals(listOf("com.example.c", "com.example.b", "com.example.a"), names(repository.items.first()))
 
-        // the other mode's layout has no such folder and must stay empty
+        // the other mode's copy keeps the order it was copied with
         mode.value = LayoutId.HOME
+        assertEquals(listOf("com.example.b", "com.example.a", "com.example.c"), names(repository.items.first()))
+    }
+
+    @Test
+    fun aLargeLayoutStartsAsACopyOfTheCompactOneFittedToItsGrid() = runTest {
+        repository.seedDock(listOf(app("dock")))
+        repository.addAppToDesktop(app("a"), 4, 5)
+        // the last compact column, which a three column large grid does not have
+        repository.drop(Dragged.NewApp(app("edge")), DropTarget.Desktop(0, 6, 0), 4, 5, 4)
+        grids[ScreenClass.LARGE] = GridProfile(homeColumns = 3, homeRows = 5, dockSlots = 6, drawerColumns = 6)
+
+        mode.value = LayoutId.DRAWER_LARGE
+        val large = repository.items.first()
+        assertEquals(setOf("dock", "a", "edge"), large.map { it.app!!.packageName.removePrefix("com.example.") }.toSet())
+        assertTrue(large.filter { it.container == Container.Desktop }.all { it.placement.cellX + it.placement.spanX <= 3 * 2 })
+        assertTrue(LayoutId.DRAWER_LARGE in seeded)
+    }
+
+    @Test
+    fun editingOneScreenClassNeverMovesTheOther() = runTest {
+        repository.addAppToDesktop(app("a"), 4, 5)
+        mode.value = LayoutId.DRAWER_LARGE
+        val copied = repository.items.first().single()
+        // a spot past the compact grid's last column
+        repository.drop(Dragged.Existing(copied), DropTarget.Desktop(0, 10, 0), 6, 5, 6)
+        repository.addAppToDesktop(app("b"), 6, 5)
+
+        mode.value = LayoutId.DRAWER
+        val compact = repository.items.first()
+        assertEquals(listOf(app("a")), compact.map { it.app })
+        assertEquals(CellPlacement(0, 0, 0, 2, 2), compact.single().placement)
+    }
+
+    @Test
+    fun aLayoutEmptiedOnPurposeIsNotFilledAgain() = runTest {
+        repository.addAppToDesktop(app("a"), 4, 5)
+        mode.value = LayoutId.DRAWER_LARGE
+        repository.remove(repository.items.first().single().id)
+
+        mode.value = LayoutId.DRAWER
+        repository.items.first()
+        mode.value = LayoutId.DRAWER_LARGE
         assertTrue(repository.items.first().isEmpty())
+    }
+
+    @Test
+    fun reflowingOneScreenClassLeavesTheOtherAlone() = runTest {
+        repeat(4) { repository.addAppToDesktop(app("r$it"), 4, 5) }
+        mode.value = LayoutId.DRAWER_LARGE
+        val largeBefore = repository.items.first().map { it.placement }.toSet()
+
+        repository.reflow(ScreenClass.COMPACT, GridProfile(homeColumns = 2, homeRows = 2, dockSlots = 4, drawerColumns = 4))
+        assertEquals(largeBefore, repository.items.first().map { it.placement }.toSet())
+        mode.value = LayoutId.DRAWER
+        assertTrue(repository.items.first().all { it.placement.cellX + it.placement.spanX <= 4 })
+    }
+
+    @Test
+    fun aLargeHomeOnlyLayoutFallsBackToTheLargeDrawerLayout() = runTest {
+        repository.addAppToDesktop(app("a"), 4, 5)
+        mode.value = LayoutId.DRAWER_LARGE
+        repository.items.first()
+        repository.addAppToDesktop(app("large"), 6, 5)
+
+        // the compact home only layout was never used, so the large drawer layout is the next source
+        repository.syncHomeOnly(LayoutId.HOME_LARGE, emptyList(), 6, 5)
+        mode.value = LayoutId.HOME_LARGE
+        assertEquals(setOf(app("a"), app("large")), repository.items.first().map { it.app }.toSet())
+    }
+
+    @Test
+    fun removingAPackageClearsItFromEveryScreenClass() = runTest {
+        repository.addAppToDesktop(app("gone"), 4, 5)
+        repository.addAppToDesktop(app("kept"), 4, 5)
+        mode.value = LayoutId.DRAWER_LARGE
+        repository.items.first()
+
+        repository.removePackage("com.example.gone", 0)
+        assertEquals(listOf(app("kept")), repository.items.first().map { it.app })
+        mode.value = LayoutId.DRAWER
+        assertEquals(listOf(app("kept")), repository.items.first().map { it.app })
     }
 
     @Test

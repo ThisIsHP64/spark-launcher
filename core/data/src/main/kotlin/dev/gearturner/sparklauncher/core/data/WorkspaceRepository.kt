@@ -11,6 +11,9 @@ import dev.gearturner.sparklauncher.core.model.Container
 import dev.gearturner.sparklauncher.core.model.DropPlan
 import dev.gearturner.sparklauncher.core.model.DropTarget
 import dev.gearturner.sparklauncher.core.model.Dragged
+import dev.gearturner.sparklauncher.core.model.GridProfile
+import dev.gearturner.sparklauncher.core.model.HomeMode
+import dev.gearturner.sparklauncher.core.model.ScreenClass
 import dev.gearturner.sparklauncher.core.model.WidgetOptions
 import dev.gearturner.sparklauncher.core.model.addMissingApps
 import dev.gearturner.sparklauncher.core.model.reflowLayout
@@ -34,6 +37,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,20 +64,26 @@ class WorkspaceRepository @Inject constructor(
     // serializes read-then-write placement so two quick adds cannot claim the same cell
     private val placementLock = Mutex()
 
-    /** the active mode's layout, switching live when the user changes home mode */
+    /**
+     * the active layout, switching live when the user changes home mode or folds the phone. a layout
+     * shown for the first time is set up before it is observed, so its first frame is already filled.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     val items: Flow<List<WorkspaceItem>> = active.layout.flatMapLatest { layout ->
-        dao.observe(layout.key).map { rows -> rows.mapNotNull { it.toModelOrNull() } }
+        flow {
+            placementLock.withLock { seed(layout) }
+            emitAll(dao.observe(layout.key).map { rows -> rows.mapNotNull { it.toModelOrNull() } })
+        }
     }
 
     /** shortcuts placed in any mode's layout, which is every one the system must keep pinned for home */
     val placedShortcutKeys: Flow<Set<ShortcutKey>> = dao.observeShortcutRows()
         .map { rows -> rows.mapNotNull { it.toModelOrNull()?.shortcutKey }.toSet() }
 
-    suspend fun isEmpty(): Boolean = dao.count(active.current().key) == 0
+    suspend fun isEmpty(): Boolean = placementLock.withLock { dao.count(seededActive().key) == 0 }
 
     suspend fun addAppToDesktop(app: AppKey, columns: Int, rows: Int): AddResult = placementLock.withLock {
-        val layout = active.current()
+        val layout = seededActive()
         val existing = loadAll(layout)
         if (existing.any { it.app == app && it.container != Container.Dock && it.type == ItemType.APP }) {
             return@withLock AddResult.AlreadyOnHome
@@ -86,7 +97,7 @@ class WorkspaceRepository @Inject constructor(
 
     /** writes the starter layout in one transaction-like batch; callers check isEmpty first */
     suspend fun seedDock(apps: List<AppKey>) = placementLock.withLock {
-        val layout = active.current().key
+        val layout = seededActive().key
         database.withTransaction {
             apps.forEachIndexed { slot, app ->
                 dao.insert(WorkspaceItem(0, ItemType.APP, Container.Dock, CellPlacement(0, slot, 0), app).toEntity(layout))
@@ -99,8 +110,8 @@ class WorkspaceRepository @Inject constructor(
      * deleted so callers can release what those items held, such as pinned shortcuts.
      */
     suspend fun remove(itemId: Long): List<WorkspaceItem> = placementLock.withLock {
+        val layout = seededActive()
         database.withTransaction {
-            val layout = active.current()
             val before = loadAll(layout)
             if (before.none { it.id == itemId }) return@withTransaction emptyList()
             val after = normalizeLayout(before.filter { it.id != itemId })
@@ -139,8 +150,8 @@ class WorkspaceRepository @Inject constructor(
      */
     suspend fun drop(dragged: Dragged, target: DropTarget, columns: Int, rows: Int, dockSlots: Int): DropPlan =
         placementLock.withLock {
+            val layout = seededActive()
             database.withTransaction {
-                val layout = active.current()
                 val before = loadAll(layout)
                 val current = when (dragged) {
                     is Dragged.Existing -> Dragged.Existing(
@@ -167,8 +178,8 @@ class WorkspaceRepository @Inject constructor(
      * a row first, inside the same transaction, so it has an id to be ranked by.
      */
     suspend fun dropIntoFolder(dragged: Dragged, folderId: Long, rank: Int): Boolean = placementLock.withLock {
+        val layout = seededActive()
         database.withTransaction {
-            val layout = active.current()
             var before = loadAll(layout)
             if (before.none { it.id == folderId && it.type == ItemType.FOLDER }) return@withTransaction false
             val itemId = when (dragged) {
@@ -191,8 +202,8 @@ class WorkspaceRepository @Inject constructor(
 
     /** moves an app to a new position inside the folder it is already in */
     suspend fun reorderInFolder(itemId: Long, toRank: Int) = placementLock.withLock {
+        val layout = seededActive()
         database.withTransaction {
-            val layout = active.current()
             val before = loadAll(layout)
             writeDiff(before, moveWithinFolder(before, itemId, toRank), layout)
         }
@@ -200,12 +211,12 @@ class WorkspaceRepository @Inject constructor(
 
     /** answers whether a drop would be accepted, without writing, so a widget is only bound when it fits */
     suspend fun previewDrop(dragged: Dragged, target: DropTarget, columns: Int, rows: Int, dockSlots: Int): DropPlan =
-        placementLock.withLock { planDrop(loadAll(active.current()), dragged, target, columns, rows, dockSlots, SUBGRID) }
+        placementLock.withLock { planDrop(loadAll(seededActive()), dragged, target, columns, rows, dockSlots, SUBGRID) }
 
     /** returns false when the new size would leave the grid or cover another item; [placement] is in half cells */
     suspend fun resize(itemId: Long, placement: CellPlacement, columns: Int, rows: Int): Boolean = placementLock.withLock {
+        val layout = seededActive()
         database.withTransaction {
-            val layout = active.current()
             val before = loadAll(layout)
             if (!canResize(before, itemId, placement, columns * SUBGRID, rows * SUBGRID)) return@withTransaction false
             val after = before.map { if (it.id == itemId) it.copy(placement = placement) else it }
@@ -215,8 +226,8 @@ class WorkspaceRepository @Inject constructor(
     }
 
     suspend fun updateWidgetOptions(itemId: Long, options: WidgetOptions) = placementLock.withLock {
+        val layout = seededActive()
         database.withTransaction {
-            val layout = active.current()
             val before = loadAll(layout)
             val after = before.map { if (it.id == itemId) it.copy(widgetOptions = options.sanitized()) else it }
             writeDiff(before, after, layout)
@@ -227,7 +238,7 @@ class WorkspaceRepository @Inject constructor(
     suspend fun firstFreeDesktopSpot(spanX: Int, spanY: Int, columns: Int, rows: Int): CellPlacement? =
         placementLock.withLock {
             // overlap widgets float above the grid, so they never block a spot
-            val taken = loadAll(active.current()).filter { it.container == Container.Desktop && !it.overlaps }.map { it.placement }
+            val taken = loadAll(seededActive()).filter { it.container == Container.Desktop && !it.overlaps }.map { it.placement }
             findFirstFreePlacement(columns, rows, taken, spanX, spanY, SUBGRID)
         }
 
@@ -235,29 +246,53 @@ class WorkspaceRepository @Inject constructor(
     suspend fun widgetIds(): Set<Int> = loadEverywhere().mapNotNull { it.appWidgetId }.toSet()
 
     /**
-     * fits every layout into a new grid; called whenever grid or dock size changes so nothing
-     * ends up outside the visible cells where it could never be seen or moved again
+     * fits the layouts of one screen class into its new grid; called whenever that grid or its dock
+     * changes size so nothing ends up outside the visible cells where it could never be seen or
+     * moved again. the other class keeps its own grid, so its layouts are left alone.
      */
-    suspend fun reflow(columns: Int, rows: Int, dockSlots: Int) = placementLock.withLock {
+    suspend fun reflow(screenClass: ScreenClass, grid: GridProfile) = placementLock.withLock {
         database.withTransaction {
-            LayoutId.entries.forEach { layout ->
-                val before = loadAll(layout)
-                writeDiff(before, normalizeLayout(reflowLayout(before, columns, rows, dockSlots, SUBGRID)), layout)
-            }
+            LayoutId.of(screenClass).forEach { layout -> fitInto(layout, grid) }
         }
     }
 
     /**
-     * keeps the home only layout holding every app. the first time it is used it starts as a
-     * copy of the drawer mode layout, so the user's arrangement carries over; after that each
-     * mode's layout is edited on its own.
+     * keeps a home only layout holding every app. the first time it is used it starts as a copy of
+     * another layout, as [LayoutId.seedSources] lists, so the user's arrangement carries over;
+     * after that each layout is edited on its own.
      */
-    suspend fun syncHomeOnly(apps: List<AppKey>, columns: Int, rows: Int) = placementLock.withLock {
+    suspend fun syncHomeOnly(layout: LayoutId, apps: List<AppKey>, columns: Int, rows: Int) = placementLock.withLock {
+        require(layout.mode == HomeMode.HOME_ONLY) { "only home only layouts hold every app" }
+        seed(layout)
         database.withTransaction {
-            if (dao.count(LayoutId.HOME.key) == 0) copyLayout(LayoutId.DRAWER, LayoutId.HOME)
-            val before = loadAll(LayoutId.HOME)
-            writeDiff(before, normalizeLayout(addMissingApps(before, apps, columns, rows, SUBGRID)), LayoutId.HOME)
+            val before = loadAll(layout)
+            writeDiff(before, normalizeLayout(addMissingApps(before, apps, columns, rows, SUBGRID)), layout)
         }
+    }
+
+    /** the active layout, set up first if this is the first time it is used; callers hold the lock */
+    private suspend fun seededActive(): LayoutId = active.current().also { seed(it) }
+
+    /**
+     * the first time a layout is used, an empty one is copied from its first non-empty seed source
+     * and fitted into its own grid. it is marked afterwards either way, so a layout the user later
+     * empties on purpose stays empty. callers hold the placement lock, and must not be inside a
+     * transaction, so a rolled back copy is never marked as done.
+     */
+    private suspend fun seed(layout: LayoutId) {
+        if (active.isSeeded(layout)) return
+        database.withTransaction {
+            if (dao.count(layout.key) > 0) return@withTransaction
+            val source = layout.seedSources.firstOrNull { dao.count(it.key) > 0 } ?: return@withTransaction
+            copyLayout(source, layout)
+            fitInto(layout, active.grid(layout))
+        }
+        active.markSeeded(layout)
+    }
+
+    private suspend fun fitInto(layout: LayoutId, grid: GridProfile) {
+        val before = loadAll(layout)
+        writeDiff(before, normalizeLayout(reflowLayout(before, grid.homeColumns, grid.homeRows, grid.dockSlots, SUBGRID)), layout)
     }
 
     /** folders get new ids in the copy, so their contents are pointed at the copied folder */
@@ -309,7 +344,7 @@ class WorkspaceRepository @Inject constructor(
     /** the label is stored as the title so the shortcut stays readable while its app is unavailable */
     suspend fun addShortcutToDesktop(shortcut: ShortcutKey, owner: AppKey, label: String?, columns: Int, rows: Int): AddResult =
         placementLock.withLock {
-            val layout = active.current()
+            val layout = seededActive()
             val existing = loadAll(layout)
             if (existing.any { it.shortcutKey == shortcut }) return@withLock AddResult.AlreadyOnHome
             val desktop = existing.filter { it.container == Container.Desktop }.map { it.placement }

@@ -11,6 +11,11 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,6 +112,7 @@ import dev.gearturner.sparklauncher.core.model.ColorSource
 import dev.gearturner.sparklauncher.core.model.IconShape
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
 import dev.gearturner.sparklauncher.core.model.PaletteStyleOption
+import dev.gearturner.sparklauncher.core.model.ScreenClass
 import dev.gearturner.sparklauncher.core.model.ThemeMode
 import dev.gearturner.sparklauncher.core.ui.BaseIconSize
 import dev.gearturner.sparklauncher.core.ui.LocalIconStyle
@@ -222,31 +228,45 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
                 )
             },
         ) { padding ->
-            LazyColumn(
-                state = listState,
-                contentPadding = padding,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-            ) {
-                when (shown) {
-                    SettingsPage.MAIN -> mainPage { page = it }
-                    SettingsPage.LOOK -> lookPage(settings, viewModel)
-                    SettingsPage.HOME -> homePage(settings, viewModel, pinnedShortcuts?.size) { page = SettingsPage.PINNED_SHORTCUTS }
-                    SettingsPage.DRAWER -> drawerPage(settings, viewModel, openHidden)
-                    SettingsPage.HIDDEN_APPS -> hiddenAppsPage(hiddenApps.takeIf { unlocked }, viewModel::unhide)
-                    SettingsPage.PINNED_SHORTCUTS -> pinnedShortcutsPage(pinnedShortcuts, viewModel.hasShortcutAccess, viewModel::deleteShortcut)
-                    SettingsPage.GESTURES -> gesturesPage(settings, viewModel)
-                    SettingsPage.SEARCH -> searchPage(settings, viewModel)
-                    SettingsPage.ABOUT -> aboutPage(onOpenLicense = openLicense, onOpenLibraries = { page = SettingsPage.LIBRARIES })
-                    SettingsPage.LIBRARIES -> librariesPage(openLicense)
-                    SettingsPage.LICENSE -> licenseTextPage(licenseParagraphs)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // rows stretched across a tablet are hard to read, so wide screens center them at a capped
+                // width; the margins stay part of the list, so a scroll that starts there still scrolls
+                val sideMargin = ((maxWidth - SettingsMaxWidth) / 2).coerceAtLeast(0.dp)
+                val layoutDirection = LocalLayoutDirection.current
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(
+                        start = padding.calculateStartPadding(layoutDirection) + sideMargin,
+                        top = padding.calculateTopPadding(),
+                        end = padding.calculateEndPadding(layoutDirection) + sideMargin,
+                        bottom = padding.calculateBottomPadding(),
+                    ),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                ) {
+                    when (shown) {
+                        SettingsPage.MAIN -> mainPage { page = it }
+                        SettingsPage.LOOK -> lookPage(settings, viewModel)
+                        SettingsPage.HOME -> homePage(settings, viewModel, pinnedShortcuts?.size) { page = SettingsPage.PINNED_SHORTCUTS }
+                        SettingsPage.DRAWER -> drawerPage(settings, viewModel, openHidden)
+                        SettingsPage.HIDDEN_APPS -> hiddenAppsPage(hiddenApps.takeIf { unlocked }, viewModel::unhide)
+                        SettingsPage.PINNED_SHORTCUTS -> pinnedShortcutsPage(pinnedShortcuts, viewModel.hasShortcutAccess, viewModel::deleteShortcut)
+                        SettingsPage.GESTURES -> gesturesPage(settings, viewModel)
+                        SettingsPage.SEARCH -> searchPage(settings, viewModel)
+                        SettingsPage.ABOUT -> aboutPage(onOpenLicense = openLicense, onOpenLibraries = { page = SettingsPage.LIBRARIES })
+                        SettingsPage.LIBRARIES -> librariesPage(openLicense)
+                        SettingsPage.LICENSE -> licenseTextPage(licenseParagraphs)
+                    }
+                    item { Spacer(modifier = Modifier.height(24.dp)) }
                 }
-                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
         }
     }
 }
+
+/** the widest the settings list grows; past this, lines get too long to read comfortably */
+private val SettingsMaxWidth = 720.dp
 
 /** how many steps from the main page, which decides the slide direction */
 private fun SettingsPage.depth(license: LicenseKind): Int = when (this) {
@@ -435,6 +455,12 @@ private fun LazyListScope.homePage(
                 summary = stringResource(R.string.settings_dots_summary),
                 checked = settings.notificationDots,
             ) { on -> viewModel.update { it.copy(notificationDots = on) } }
+            CardDivider()
+            SwitchRow(
+                title = stringResource(R.string.settings_page_indicator),
+                summary = stringResource(R.string.settings_page_indicator_summary),
+                checked = settings.showPageIndicator,
+            ) { on -> viewModel.update { it.copy(showPageIndicator = on) } }
         }
     }
     item { NotificationAccessCard(settings, viewModel) }
@@ -456,20 +482,23 @@ private fun LazyListScope.homePage(
 @Composable
 private fun HomeGridCard(settings: LauncherSettings, viewModel: SettingsViewModel) {
     var liveScale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
+    val screenClass by viewModel.screenClass.collectAsStateWithLifecycle()
+    val grid = settings.grid(screenClass)
     SettingsCard {
-        GridPreview(settings, liveScale)
-        Stepper(stringResource(R.string.settings_columns), settings.homeColumns, GridLimits.HOME_COLUMNS) { value ->
-            viewModel.updateGrid { it.copy(homeColumns = value) }
+        GridPreview(grid, settings.showHomeLabels, liveScale)
+        ScreenClassNote(screenClass)
+        Stepper(stringResource(R.string.settings_columns), grid.homeColumns, GridLimits.HOME_COLUMNS) { value ->
+            viewModel.updateGrid(screenClass) { it.copy(homeColumns = value) }
         }
-        Stepper(stringResource(R.string.settings_rows), settings.homeRows, GridLimits.HOME_ROWS) { value ->
-            viewModel.updateGrid { it.copy(homeRows = value) }
+        Stepper(stringResource(R.string.settings_rows), grid.homeRows, GridLimits.HOME_ROWS) { value ->
+            viewModel.updateGrid(screenClass) { it.copy(homeRows = value) }
         }
         Stepper(
             stringResource(R.string.settings_dock),
-            settings.dockSlots,
+            grid.dockSlots,
             GridLimits.DOCK_SLOTS,
             display = { if (it == 0) stringResource(R.string.settings_dock_hidden) else it.toString() },
-        ) { value -> viewModel.updateGrid { it.copy(dockSlots = value) } }
+        ) { value -> viewModel.updateGrid(screenClass) { it.copy(dockSlots = value) } }
         IconScaleSlider(settings.iconScale, onLiveChange = { liveScale = it }) { scale ->
             viewModel.update { it.copy(iconScale = scale) }
         }
@@ -574,10 +603,14 @@ private val HiddenAppIconSize = 40.dp
 @Composable
 private fun DrawerGridCard(settings: LauncherSettings, viewModel: SettingsViewModel) {
     var liveScale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
+    val screenClass by viewModel.screenClass.collectAsStateWithLifecycle()
+    val columns = settings.grid(screenClass).drawerColumns
     SettingsCard {
-        DrawerPreview(settings.drawerColumns, liveScale, settings.showDrawerLabels)
-        Stepper(stringResource(R.string.settings_columns), settings.drawerColumns, GridLimits.DRAWER_COLUMNS) { value ->
-            viewModel.update { it.copy(drawerColumns = value) }
+        DrawerPreview(columns, liveScale, settings.showDrawerLabels)
+        ScreenClassNote(screenClass)
+        Stepper(stringResource(R.string.settings_columns), columns, GridLimits.DRAWER_COLUMNS) { value ->
+            // drawer columns need no reflow, since nothing is placed in the drawer
+            viewModel.update { current -> current.withGrid(screenClass, current.grid(screenClass).copy(drawerColumns = value)) }
         }
         IconScaleSlider(settings.iconScale, onLiveChange = { liveScale = it }) { scale ->
             viewModel.update { it.copy(iconScale = scale) }
@@ -589,6 +622,22 @@ private fun DrawerGridCard(settings: LauncherSettings, viewModel: SettingsViewMo
             checked = settings.showDrawerLabels,
         ) { on -> viewModel.update { it.copy(showDrawerLabels = on) } }
     }
+}
+
+/** each screen size keeps its own grid, so the grid controls say which one they are changing */
+@Composable
+private fun ScreenClassNote(screenClass: ScreenClass) {
+    Text(
+        text = stringResource(
+            when (screenClass) {
+                ScreenClass.COMPACT -> R.string.settings_grid_for_compact
+                ScreenClass.LARGE -> R.string.settings_grid_for_large
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

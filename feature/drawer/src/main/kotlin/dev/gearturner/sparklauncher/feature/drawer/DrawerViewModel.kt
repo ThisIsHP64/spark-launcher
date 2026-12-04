@@ -9,6 +9,7 @@ import dev.gearturner.sparklauncher.core.apps.LaunchResult
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
 import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
+import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
 import dev.gearturner.sparklauncher.core.data.ShortcutPlacement
 import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
@@ -65,6 +66,8 @@ data class DrawerUiState(
     val entries: List<DrawerEntry> = emptyList(),
     val settings: LauncherSettings = LauncherSettings(),
     val results: SearchResults = SearchResults(),
+    /** columns of the screen class the drawer is on, since each class keeps its own grid */
+    val columns: Int = settings.drawerColumns,
 ) {
     /** what the keyboard's go key opens, and so what the drawer highlights */
     val topHit: TopHit? get() = if (query.isBlank()) null else topHitOf(entries, results)
@@ -102,6 +105,7 @@ class DrawerViewModel @Inject constructor(
     widgets: WidgetRepository,
     private val iconPacks: IconPackRepository,
     private val search: SearchRepository,
+    private val screens: ScreenClassSource,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -127,9 +131,15 @@ class DrawerViewModel @Inject constructor(
 
     private val results = search.results(query)
 
-    val state: StateFlow<DrawerUiState> = combine(sortedEntries, query, settingsRepository.settings, results) { sorted, q, s, r ->
+    val state: StateFlow<DrawerUiState> = combine(sortedEntries, query, settingsRepository.settings, results, screens.screenClass) { sorted, q, s, r, screenClass ->
         // results trail the query by a short debounce; stale ones are dropped rather than shown for the wrong text
-        DrawerUiState(query = q, entries = visibleEntries(sorted, q), settings = s, results = if (r.query == q) r else SearchResults())
+        DrawerUiState(
+            query = q,
+            entries = visibleEntries(sorted, q),
+            settings = s,
+            results = if (r.query == q) r else SearchResults(),
+            columns = s.grid(screenClass).drawerColumns,
+        )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DrawerUiState())
 
@@ -198,8 +208,8 @@ class DrawerViewModel @Inject constructor(
 
     fun addToHome(app: AppInfo) {
         viewModelScope.launch {
-            val settings = settingsRepository.current()
-            val result = workspace.addAppToDesktop(app.key, settings.homeColumns, settings.homeRows)
+            val grid = settingsRepository.current().grid(screens.screenClass.value)
+            val result = workspace.addAppToDesktop(app.key, grid.homeColumns, grid.homeRows)
             // an app added back to home is no longer one the user removed
             if (result is AddResult.Added && latestOverrides[app.key]?.homeRemoved == true) overrides.setHomeRemoved(app.key, false)
             events.send(DrawerEvent.AddedToHome(result))
@@ -208,8 +218,8 @@ class DrawerViewModel @Inject constructor(
 
     fun pinShortcut(shortcut: AppShortcut, owner: AppKey) {
         viewModelScope.launch {
-            val settings = settingsRepository.current()
-            val result = shortcutPlacement.addToHome(shortcut, owner, settings.homeColumns, settings.homeRows)
+            val grid = settingsRepository.current().grid(screens.screenClass.value)
+            val result = shortcutPlacement.addToHome(shortcut, owner, grid.homeColumns, grid.homeRows)
             events.send(DrawerEvent.AddedToHome(result))
         }
     }

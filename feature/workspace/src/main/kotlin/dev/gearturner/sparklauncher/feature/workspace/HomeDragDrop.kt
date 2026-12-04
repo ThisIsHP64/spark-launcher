@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.model.CellPlacement
 import dev.gearturner.sparklauncher.core.model.DropTarget
+import dev.gearturner.sparklauncher.core.model.GridFit
 import dev.gearturner.sparklauncher.core.model.SUBGRID
+import dev.gearturner.sparklauncher.core.model.fitGrid
 import dev.gearturner.sparklauncher.core.ui.DragPayload
 import dev.gearturner.sparklauncher.core.ui.DragSession
 import kotlin.math.floor
@@ -79,7 +81,8 @@ internal sealed interface DropZone {
 @Stable
 internal class HomeGeometry {
     var pagerBounds: Rect? = null
-    var gridPaddingPx: Float = 0f
+    /** the least side inset; wide screens get more from [fit] */
+    var minInsetPx: Float = 0f
     var columns: Int = 1
     var rows: Int = 1
     var dockBounds: Rect? = null
@@ -91,10 +94,16 @@ internal class HomeGeometry {
     /** the placement of an icon or folder covering a half cell spot on a page, so a drop over it can merge */
     var iconAt: (page: Int, x: Int, y: Int) -> CellPlacement? = { _, _, _ -> null }
 
-    /** the size of a whole grid cell */
-    fun cellWidthPx(): Float = pagerBounds?.let { (it.width - 2 * gridPaddingPx) / columns } ?: 0f
+    /** how the grid sits on a page, worked out the same way the page grid lays itself out */
+    fun fit(): GridFit? = pagerBounds?.let { fitGrid(it.width, it.height, columns, rows, minInsetPx) }
 
-    fun cellHeightPx(): Float = pagerBounds?.let { it.height / rows } ?: 0f
+    /** the empty band on each side of the grid */
+    val gridPaddingPx: Float get() = fit()?.insetX ?: minInsetPx
+
+    /** the size of a whole grid cell */
+    fun cellWidthPx(): Float = fit()?.cellWidth ?: 0f
+
+    fun cellHeightPx(): Float = fit()?.cellHeight ?: 0f
 
     /** placements are stored in half cells, so positions and spans are measured in these */
     fun unitWidthPx(): Float = cellWidthPx() / SUBGRID

@@ -9,6 +9,7 @@ import dev.gearturner.sparklauncher.core.model.SwipeTarget
 import dev.gearturner.sparklauncher.core.model.CellPlacement
 import dev.gearturner.sparklauncher.core.model.Container
 import dev.gearturner.sparklauncher.core.model.ItemType
+import dev.gearturner.sparklauncher.core.model.GridProfile
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
 import dev.gearturner.sparklauncher.core.model.WorkspaceItem
 import org.junit.Assert.assertEquals
@@ -51,6 +52,25 @@ class BuildStateTest {
         val items = listOf(item(1, "a", Container.Desktop, CellPlacement(0, 8, 0, 2, 2)))
         val state = buildState(items, listOf(info("a")), LauncherSettings(homeColumns = 4))
         assertEquals(0, state.pages.single().size)
+    }
+
+    @Test
+    fun theGridGivenDecidesWhatFitsNotTheCompactSettings() {
+        // column 10 in half cells is the sixth column: past a phone's four, inside a tablet's six
+        val items = listOf(
+            item(1, "a", Container.Desktop, CellPlacement(0, 10, 0, 2, 2)),
+            item(2, "b", Container.Dock, CellPlacement(0, 5, 0)),
+        )
+        val settings = LauncherSettings(homeColumns = 4, dockSlots = 4)
+        val large = GridProfile(homeColumns = 6, homeRows = 5, dockSlots = 6, drawerColumns = 6)
+        val state = buildState(items, listOf(info("a"), info("b")), settings, grid = large)
+        assertEquals(listOf(1L), state.pages.single().map { it.itemId })
+        assertEquals(listOf(2L), state.dock.map { it.itemId })
+        assertEquals(large, state.grid)
+
+        val compact = buildState(items, listOf(info("a"), info("b")), settings)
+        assertEquals(0, compact.pages.single().size)
+        assertEquals(0, compact.dock.size)
     }
 
     @Test

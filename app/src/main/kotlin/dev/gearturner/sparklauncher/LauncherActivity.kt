@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
 import dev.gearturner.sparklauncher.feature.settings.SettingsActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -23,6 +24,7 @@ import androidx.core.util.Consumer
 import dagger.hilt.android.AndroidEntryPoint
 import dev.gearturner.sparklauncher.core.icons.IconRepository
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.ScreenClass
 import dev.gearturner.sparklauncher.core.theme.SparkTheme
 import dev.gearturner.sparklauncher.core.ui.HomeIconRegistry
 import dev.gearturner.sparklauncher.core.ui.LocalHomeIconRegistry
@@ -63,6 +65,9 @@ class LauncherActivity : ComponentActivity() {
     @Inject
     lateinit var notificationDots: NotificationDots
 
+    @Inject
+    lateinit var screens: ScreenClassSource
+
     private lateinit var widgetBinder: WidgetBindFlow
     private lateinit var systemActions: SystemActions
     private lateinit var widgetViews: WidgetViews
@@ -98,6 +103,7 @@ class LauncherActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        screens.report(resources.configuration)
         applyOrientationPolicy(resources.configuration)
         addOnNewIntentListener(homeIntentListener)
         answerGestureContract(intent)
@@ -162,6 +168,8 @@ class LauncherActivity : ComponentActivity() {
     // folding or unfolding does not recreate the activity because the manifest handles size changes itself
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // reported from here too, since the application's own callback can arrive after this window redraws
+        screens.report(newConfig)
         applyOrientationPolicy(newConfig)
     }
 
@@ -172,7 +180,7 @@ class LauncherActivity : ComponentActivity() {
      * acts like a tablet without any hinge detection.
      */
     private fun applyOrientationPolicy(config: Configuration) {
-        val wanted = if (config.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
+        val wanted = if (ScreenClass.of(config.smallestScreenWidthDp) == ScreenClass.COMPACT) {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {
             // unspecified defers to the system, so the user's rotation lock is still respected
@@ -217,10 +225,5 @@ class LauncherActivity : ComponentActivity() {
         widgetViews.clear()
         removeOnNewIntentListener(homeIntentListener)
         super.onDestroy()
-    }
-
-    private companion object {
-        // the platform's own cutoff between phone and tablet layouts
-        const val TABLET_MIN_WIDTH_DP = 600
     }
 }

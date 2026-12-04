@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
+import dev.gearturner.sparklauncher.core.model.fitGrid
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +76,10 @@ import dev.gearturner.sparklauncher.core.ui.SwipeChoice
 import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 import dev.gearturner.sparklauncher.core.ui.HomeIconRegistry
 
-/** horizontal breathing room around the page grid, shared with the drag math */
+/**
+ * the least horizontal breathing room around the page grid, shared with the drag math. wide
+ * screens add more, from [fitGrid], so cells keep a sensible shape
+ */
 internal val GridPadding = 8.dp
 
 @Composable
@@ -93,53 +99,57 @@ internal fun PageGrid(
     val doubleTap by rememberUpdatedState(onEmptyDoubleTap)
     val widgetPlacements by rememberUpdatedState(tiles.filterIsInstance<WidgetTile>().map { it.placement })
     var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = GridPadding)
-            .onGloballyPositioned { gridCoordinates = it }
-            // tiles sit above this layer, so only presses on empty space reach it
-            // keyed on whether double tap is used, because a double tap listener delays every single tap
-            .pointerInput(onEmptyDoubleTap != null, columns, rows) {
-                // a widget with transparent areas lets the touch fall through its view to this layer, but
-                // the whole widget rect belongs to the widget, so its own menu is the only one that opens
-                fun onWidget(local: Offset) = isOnWidget(
-                    local,
-                    widgetPlacements,
-                    cellWidthPx = size.width / (columns * SUBGRID).toFloat(),
-                    cellHeightPx = size.height / (rows * SUBGRID).toFloat(),
-                )
-                detectTapGestures(
-                    onLongPress = { local ->
-                        if (onWidget(local)) return@detectTapGestures
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        gridCoordinates?.takeIf { it.isAttached }?.let { onEmptyLongPress(it.localToRoot(local)) }
-                    },
-                    onDoubleTap = if (onEmptyDoubleTap != null) { local ->
-                        if (!onWidget(local)) doubleTap?.invoke()
-                    } else null,
-                )
-            },
-    ) {
-        // placements are in half cells, so offsets and sizes are measured in those
-        val cellWidth = maxWidth / (columns * SUBGRID)
-        val cellHeight = maxHeight / (rows * SUBGRID)
-        tiles.forEach { tile ->
-            // tiles arrive sorted by position, so moving or removing one reorders the rest; keyed by item,
-            // each tile keeps its own widget view and state instead of inheriting its neighbour's
-            key(tile.itemId) {
-                HomeTileView(
-                    tile = tile,
-                    registryPage = tile.placement.page,
-                    iconSize = iconSize,
-                    labelStyle = if (showLabels) LabelStyle.OnWallpaper else LabelStyle.Hidden,
-                    viewModel = viewModel,
-                    onOpenFolder = onOpenFolder,
-                    onResizeWidget = onResizeWidget,
-                    modifier = Modifier
-                        .offset(x = cellWidth * tile.placement.cellX, y = cellHeight * tile.placement.cellY)
-                        .size(cellWidth * tile.placement.spanX, cellHeight * tile.placement.spanY),
-                )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val fit = fitGrid(maxWidth.value, maxHeight.value, columns, rows, GridPadding.value)
+        val insetX = fit.insetX.dp
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { gridCoordinates = it }
+                // tiles sit above this layer, so only presses on empty space reach it, including the side
+                // margins a wide screen leaves; keyed on whether double tap is used, because a double tap
+                // listener delays every single tap
+                .pointerInput(onEmptyDoubleTap != null, columns, rows, fit) {
+                    // a widget with transparent areas lets the touch fall through its view to this layer, but
+                    // the whole widget rect belongs to the widget, so its own menu is the only one that opens
+                    fun onWidget(local: Offset) = isOnWidget(
+                        local - Offset(fit.insetX.dp.toPx(), 0f),
+                        widgetPlacements,
+                        cellWidthPx = fit.gridWidth.dp.toPx() / (columns * SUBGRID),
+                        cellHeightPx = size.height / (rows * SUBGRID).toFloat(),
+                    )
+                    detectTapGestures(
+                        onLongPress = { local ->
+                            if (onWidget(local)) return@detectTapGestures
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            gridCoordinates?.takeIf { it.isAttached }?.let { onEmptyLongPress(it.localToRoot(local)) }
+                        },
+                        onDoubleTap = if (onEmptyDoubleTap != null) { local ->
+                            if (!onWidget(local)) doubleTap?.invoke()
+                        } else null,
+                    )
+                },
+        ) {
+            // placements are in half cells, so offsets and sizes are measured in those
+            val cellWidth = fit.cellWidth.dp / SUBGRID
+            val cellHeight = fit.cellHeight.dp / SUBGRID
+            tiles.forEach { tile ->
+                // tiles arrive sorted by position, so moving or removing one reorders the rest; keyed by item,
+                // each tile keeps its own widget view and state instead of inheriting its neighbour's
+                key(tile.itemId) {
+                    HomeTileView(
+                        tile = tile,
+                        registryPage = tile.placement.page,
+                        iconSize = iconSize,
+                        labelStyle = if (showLabels) LabelStyle.OnWallpaper else LabelStyle.Hidden,
+                        viewModel = viewModel,
+                        onOpenFolder = onOpenFolder,
+                        onResizeWidget = onResizeWidget,
+                        modifier = Modifier
+                            .offset(x = insetX + cellWidth * tile.placement.cellX, y = cellHeight * tile.placement.cellY)
+                            .size(cellWidth * tile.placement.spanX, cellHeight * tile.placement.spanY),
+                    )
+                }
             }
         }
     }
@@ -155,10 +165,15 @@ internal fun isOnWidget(point: Offset, placements: List<CellPlacement>, cellWidt
             point.y >= p.cellY * cellHeightPx && point.y < (p.cellY + p.spanY) * cellHeightPx
     }
 
+/**
+ * the dock row, centered, with slots [slotWidth] wide so they line up under the home columns. a
+ * null [slotWidth], before home has been measured, splits the full width as a phone would.
+ */
 @Composable
 internal fun Dock(
     tiles: List<HomeTile>,
     slots: Int,
+    slotWidth: Dp?,
     iconSize: Dp,
     viewModel: HomeViewModel,
     onBounds: (Rect) -> Unit,
@@ -168,25 +183,34 @@ internal fun Dock(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GridPadding, vertical = 8.dp)
-            .height(iconSize + 24.dp)
-            .onGloballyPositioned { onBounds(it.boundsInRoot()) },
+            .height(iconSize + 24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        val slotWidth = maxWidth / slots
-        tiles.forEach { tile ->
-            key(tile.itemId) {
-                HomeTileView(
-                    tile = tile,
-                    registryPage = HomeIconRegistry.DOCK_PAGE,
-                    iconSize = iconSize,
-                    // the pixel dock omits labels so it reads as a distinct row
-                    labelStyle = LabelStyle.Hidden,
-                    viewModel = viewModel,
-                    onOpenFolder = onOpenFolder,
-                    onResizeWidget = {},
-                    modifier = Modifier
-                        .offset(x = slotWidth * tile.placement.cellX)
-                        .size(slotWidth, maxHeight),
-                )
+        val slot = slotWidth?.coerceAtMost(maxWidth / slots) ?: (maxWidth / slots)
+        val rowHeight = maxHeight
+        Box(
+            modifier = Modifier
+                .width(slot * slots)
+                .fillMaxHeight()
+                // drops land by where the finger is within these bounds, so they cover the slots alone
+                .onGloballyPositioned { onBounds(it.boundsInRoot()) },
+        ) {
+            tiles.forEach { tile ->
+                key(tile.itemId) {
+                    HomeTileView(
+                        tile = tile,
+                        registryPage = HomeIconRegistry.DOCK_PAGE,
+                        iconSize = iconSize,
+                        // the pixel dock omits labels so it reads as a distinct row
+                        labelStyle = LabelStyle.Hidden,
+                        viewModel = viewModel,
+                        onOpenFolder = onOpenFolder,
+                        onResizeWidget = {},
+                        modifier = Modifier
+                            .offset(x = slot * tile.placement.cellX)
+                            .size(slot, rowHeight),
+                    )
+                }
             }
         }
     }

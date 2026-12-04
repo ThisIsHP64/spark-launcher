@@ -10,6 +10,7 @@ import dev.gearturner.sparklauncher.core.apps.LaunchResult
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
 import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
+import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
 import dev.gearturner.sparklauncher.core.data.ShortcutPlacement
 import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
@@ -23,7 +24,9 @@ import dev.gearturner.sparklauncher.core.model.Container
 import dev.gearturner.sparklauncher.core.model.DropPlan
 import dev.gearturner.sparklauncher.core.model.DropTarget
 import dev.gearturner.sparklauncher.core.model.Dragged
+import dev.gearturner.sparklauncher.core.model.GridProfile
 import dev.gearturner.sparklauncher.core.model.HomeMode
+import dev.gearturner.sparklauncher.core.model.ScreenClass
 import dev.gearturner.sparklauncher.core.model.IconSource
 import dev.gearturner.sparklauncher.core.model.ItemType
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
@@ -103,6 +106,8 @@ data class HomeUiState(
     val pages: List<List<HomeTile>> = listOf(emptyList()),
     val dock: List<HomeTile> = emptyList(),
     val settings: LauncherSettings = LauncherSettings(),
+    /** the grid of the screen class home is on, which is what pages and the dock are laid out in */
+    val grid: GridProfile = settings.grid(ScreenClass.COMPACT),
 )
 
 sealed interface HomeEvent {
@@ -123,6 +128,7 @@ class HomeViewModel @Inject constructor(
     private val widgets: WidgetRepository,
     private val widgetHost: WidgetHostManager,
     private val iconPacks: IconPackRepository,
+    private val screens: ScreenClassSource,
 ) : ViewModel() {
 
     @Volatile
@@ -149,13 +155,15 @@ class HomeViewModel @Inject constructor(
         apps.apps,
         settingsRepository.settings,
         decorations,
-    ) { items, installed, settings, (pinned, appOverrides, providers) ->
+        screens.screenClass,
+    ) { items, installed, settings, (pinned, appOverrides, providers), screenClass ->
+        val grid = settings.grid(screenClass)
         if (installed == null) {
-            HomeUiState(loading = true, settings = settings)
+            HomeUiState(loading = true, settings = settings, grid = grid)
         } else {
             // without host access the pinned list reads empty, so placed shortcuts are trusted as is
             val pinnedOrNull = pinned.takeIf { shortcuts.hasHostPermission }
-            buildState(items, installed, settings, pinnedOrNull, appOverrides, providers.associateBy { it.key })
+            buildState(items, installed, settings, pinnedOrNull, appOverrides, providers.associateBy { it.key }, grid)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
@@ -211,8 +219,8 @@ class HomeViewModel @Inject constructor(
 
     fun pinShortcut(shortcut: AppShortcut, owner: AppKey) {
         viewModelScope.launch {
-            val settings = settingsRepository.current()
-            val result = shortcutPlacement.addToHome(shortcut, owner, settings.homeColumns, settings.homeRows)
+            val grid = currentGrid()
+            val result = shortcutPlacement.addToHome(shortcut, owner, grid.homeColumns, grid.homeRows)
             events.send(HomeEvent.ShortcutAdded(result))
         }
     }
@@ -284,8 +292,8 @@ class HomeViewModel @Inject constructor(
     fun drop(dragged: Dragged, target: DropTarget, onSettled: () -> Unit) {
         viewModelScope.launch {
             try {
-                val settings = settingsRepository.current()
-                val plan = workspace.drop(dragged, target, settings.homeColumns, settings.homeRows, settings.dockSlots)
+                val grid = currentGrid()
+                val plan = workspace.drop(dragged, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
                 if (plan == DropPlan.Reject) events.send(HomeEvent.DropRefused) else clearHomeRemoved(dragged)
             } finally {
                 onSettled()
@@ -311,14 +319,14 @@ class HomeViewModel @Inject constructor(
                 return@launch
             }
             val target = DropTarget.Desktop(page, p.cellX + dx * SUBGRID, p.cellY + dy * SUBGRID)
-            val settings = settingsRepository.current()
+            val grid = currentGrid()
             val dragged = Dragged.Existing(item)
-            val plan = workspace.previewDrop(dragged, target, settings.homeColumns, settings.homeRows, settings.dockSlots)
+            val plan = workspace.previewDrop(dragged, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
             if (plan !is DropPlan.Place) {
                 events.send(HomeEvent.DropRefused)
                 return@launch
             }
-            workspace.drop(dragged, target, settings.homeColumns, settings.homeRows, settings.dockSlots)
+            workspace.drop(dragged, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
         }
     }
 
@@ -360,9 +368,9 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val provider = widgets.provider(providerKey)
-                val settings = settingsRepository.current()
+                val grid = currentGrid()
                 val probe = Dragged.NewWidget(providerKey, NO_WIDGET_ID, span)
-                val fits = workspace.previewDrop(probe, target, settings.homeColumns, settings.homeRows, settings.dockSlots)
+                val fits = workspace.previewDrop(probe, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
                 if (provider == null || binder == null || fits !is DropPlan.Place) {
                     events.send(HomeEvent.DropRefused)
                     return@launch
@@ -371,9 +379,9 @@ class HomeViewModel @Inject constructor(
                 val placed = workspace.drop(
                     Dragged.NewWidget(providerKey, appWidgetId, span),
                     target,
-                    settings.homeColumns,
-                    settings.homeRows,
-                    settings.dockSlots,
+                    grid.homeColumns,
+                    grid.homeRows,
+                    grid.dockSlots,
                 )
                 // the spot can fill up while a setup screen is open; the bound widget is then released
                 if (placed !is DropPlan.Place) {
@@ -389,9 +397,9 @@ class HomeViewModel @Inject constructor(
     /** tapping a widget in the picker puts it in the first spot it fits; [cells] is its size in whole cells */
     fun addWidget(providerKey: AppKey, cells: Span, binder: WidgetBinder?) {
         viewModelScope.launch {
-            val settings = settingsRepository.current()
+            val grid = currentGrid()
             val span = Span(cells.x * SUBGRID, cells.y * SUBGRID)
-            val spot = workspace.firstFreeDesktopSpot(span.x, span.y, settings.homeColumns, settings.homeRows)
+            val spot = workspace.firstFreeDesktopSpot(span.x, span.y, grid.homeColumns, grid.homeRows)
             if (spot == null) {
                 events.send(HomeEvent.ShortcutAdded(AddResult.NoSpace))
                 return@launch
@@ -402,8 +410,8 @@ class HomeViewModel @Inject constructor(
 
     fun resizeWidget(itemId: Long, placement: CellPlacement) {
         viewModelScope.launch {
-            val settings = settingsRepository.current()
-            if (!workspace.resize(itemId, placement, settings.homeColumns, settings.homeRows)) {
+            val grid = currentGrid()
+            if (!workspace.resize(itemId, placement, grid.homeColumns, grid.homeRows)) {
                 events.send(HomeEvent.DropRefused)
             }
         }
@@ -421,11 +429,13 @@ class HomeViewModel @Inject constructor(
     private suspend fun applyDefaultLayoutOnce() {
         if (settingsRepository.current().defaultLayoutApplied) return
         if (workspace.isEmpty()) {
-            val settings = settingsRepository.current()
-            workspace.seedDock(apps.defaultDockApps().take(settings.dockSlots))
+            workspace.seedDock(apps.defaultDockApps().take(currentGrid().dockSlots))
         }
         settingsRepository.update { it.copy(defaultLayoutApplied = true) }
     }
+
+    /** the grid of the screen home is on right now, which every placement is checked against */
+    private suspend fun currentGrid(): GridProfile = settingsRepository.current().grid(screens.screenClass.value)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
@@ -447,6 +457,7 @@ internal fun buildState(
     pinned: Map<ShortcutKey, AppShortcut>? = null,
     appOverrides: Map<AppKey, AppOverride> = emptyMap(),
     widgetProviders: Map<AppKey, WidgetProvider> = emptyMap(),
+    grid: GridProfile = settings.grid(ScreenClass.COMPACT),
 ): HomeUiState {
     val byKey: Map<AppKey, AppInfo> = installed.associateBy { it.key }
     fun WorkspaceItem.toCell(): HomeCell? {
@@ -489,12 +500,12 @@ internal fun buildState(
     }
     val desktop = items.filter { it.container == Container.Desktop }
         // placements are in half cells, so the grid is measured in those too
-        .filter { it.placement.cellX < settings.homeColumns * SUBGRID && it.placement.cellY < settings.homeRows * SUBGRID }
+        .filter { it.placement.cellX < grid.homeColumns * SUBGRID && it.placement.cellY < grid.homeRows * SUBGRID }
         .mapNotNull { it.toTile() }
     val pageCount = (desktop.maxOfOrNull { it.placement.page } ?: 0) + 1
     val pages = List(pageCount) { page -> desktop.filter { it.placement.page == page } }
-    val dock = items.filter { it.container == Container.Dock && it.placement.cellX < settings.dockSlots }
+    val dock = items.filter { it.container == Container.Dock && it.placement.cellX < grid.dockSlots }
         .mapNotNull { it.toTile() }
         .sortedBy { it.placement.cellX }
-    return HomeUiState(loading = false, pages = pages, dock = dock, settings = settings)
+    return HomeUiState(loading = false, pages = pages, dock = dock, settings = settings, grid = grid)
 }

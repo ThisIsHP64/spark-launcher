@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -23,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gearturner.sparklauncher.core.ui.DragController
 import dev.gearturner.sparklauncher.core.ui.DragLayer
 import dev.gearturner.sparklauncher.core.ui.DrawerController
+import dev.gearturner.sparklauncher.core.ui.LargeSheetMaxWidth
 import dev.gearturner.sparklauncher.core.ui.LocalDragController
 import dev.gearturner.sparklauncher.core.ui.LocalDrawer
 import dev.gearturner.sparklauncher.core.ui.LocalMenuHost
@@ -104,18 +106,25 @@ fun LauncherRoot(homePresses: Flow<Unit>, onOpenSettings: () -> Unit) {
     }
 }
 
-/** status and nav bar icons stay light over the wallpaper but turn dark over a light drawer */
+/**
+ * status and nav bar icons stay light over the wallpaper but turn dark over a light drawer. on a wide
+ * screen the drawer is a narrower centered sheet, and the clock and status icons sit at the screen's
+ * edges over the wallpaper beside it, so only the nav bar, centered over the sheet, turns dark there.
+ */
 @Composable
 private fun SystemBarAppearance(drawer: DrawerController) {
     val view = LocalView.current
     val darkTheme = LocalSparkDarkTheme.current
-    LaunchedEffect(view, darkTheme) {
+    // the window's own width, which is what the drawer measures when deciding to narrow
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val sheetSpansWidth = windowWidth <= LargeSheetMaxWidth
+    LaunchedEffect(view, darkTheme, sheetSpansWidth) {
         val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         snapshotFlow { drawer.isOpen && !darkTheme }
             .distinctUntilChanged()
             .collect { darkIcons ->
-                controller.isAppearanceLightStatusBars = darkIcons
+                controller.isAppearanceLightStatusBars = darkIcons && sheetSpansWidth
                 controller.isAppearanceLightNavigationBars = darkIcons
             }
     }

@@ -20,8 +20,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.gearturner.sparklauncher.core.model.LauncherSettings
+import dev.gearturner.sparklauncher.core.model.GridProfile
+import dev.gearturner.sparklauncher.core.model.dockSlotWidth
+import dev.gearturner.sparklauncher.core.model.fitGrid
 import dev.gearturner.sparklauncher.core.ui.BaseIconSize
+import dev.gearturner.sparklauncher.core.ui.LargeSheetMaxWidth
 
 private val PreviewHeight = 220.dp
 
@@ -87,33 +90,36 @@ private fun DrawScope.drawIconWithLabel(
     }
 }
 
-/** a sketch of the home grid and dock, with icons at the size the slider is set to */
+/**
+ * a sketch of the home grid and dock, with icons at the size the slider is set to. the grid is
+ * fitted the way home fits it, so a landscape tablet shows the same centered, narrower grid.
+ */
 @Composable
-internal fun GridPreview(settings: LauncherSettings, iconScale: Float) {
+internal fun GridPreview(grid: GridProfile, showLabels: Boolean, iconScale: Float) {
     val dot = MaterialTheme.colorScheme.primary
     val dockDot = MaterialTheme.colorScheme.tertiary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    val description = stringResource(R.string.settings_grid_preview, settings.homeColumns, settings.homeRows, settings.dockSlots)
+    val description = stringResource(R.string.settings_grid_preview, grid.homeColumns, grid.homeRows, grid.dockSlots)
     PreviewPhone(description) { screenWidthDp ->
         val unit = size.width / screenWidthDp
         val diameter = previewIconDiameter(iconScale, size.width, screenWidthDp)
         val pad = 12.dp.toPx()
-        val dockHeight = if (settings.dockSlots > 0) size.height * 0.12f else 0f
+        val dockHeight = if (grid.dockSlots > 0) size.height * 0.12f else 0f
         val gridHeight = size.height - 2 * pad - dockHeight - pad
-        val cellW = (size.width - 2 * pad) / settings.homeColumns
-        val cellH = gridHeight / settings.homeRows
-        for (row in 0 until settings.homeRows) {
-            for (col in 0 until settings.homeColumns) {
-                val center = Offset(pad + cellW * (col + 0.5f), pad + cellH * (row + 0.5f))
-                drawIconWithLabel(dot, labelColor, center, diameter, unit, settings.showHomeLabels)
+        val fit = fitGrid(size.width, gridHeight, grid.homeColumns, grid.homeRows, pad)
+        for (row in 0 until grid.homeRows) {
+            for (col in 0 until grid.homeColumns) {
+                val center = Offset(fit.insetX + fit.cellWidth * (col + 0.5f), pad + fit.cellHeight * (row + 0.5f))
+                drawIconWithLabel(dot, labelColor, center, diameter, unit, showLabels)
             }
         }
-        if (settings.dockSlots > 0) {
-            val slotW = (size.width - 2 * pad) / settings.dockSlots
+        if (grid.dockSlots > 0) {
+            val slotW = dockSlotWidth(fit, grid.dockSlots)
+            val dockLeft = (size.width - slotW * grid.dockSlots) / 2f
             val y = size.height - pad - dockHeight / 2f
             // the dock never shows labels, so only the icons are drawn there
-            for (slot in 0 until settings.dockSlots) {
-                drawIconWithLabel(dockDot, labelColor, Offset(pad + slotW * (slot + 0.5f), y), diameter, unit, false)
+            for (slot in 0 until grid.dockSlots) {
+                drawIconWithLabel(dockDot, labelColor, Offset(dockLeft + slotW * (slot + 0.5f), y), diameter, unit, false)
             }
         }
     }
@@ -129,27 +135,34 @@ internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean) 
         if (showLabels) R.string.settings_drawer_preview_labels else R.string.settings_drawer_preview,
         columns,
     )
+    val sheet = MaterialTheme.colorScheme.surfaceContainerHigh
     PreviewPhone(description) { screenWidthDp ->
         val unit = size.width / screenWidthDp
         val diameter = previewIconDiameter(iconScale, size.width, screenWidthDp)
+        // on a wide screen the drawer is a narrower sheet centered on the screen, sketched the same way
+        val sheetWidth = minOf(screenWidthDp, LargeSheetMaxWidth.value) * unit
+        val sheetLeft = (size.width - sheetWidth) / 2f
+        if (sheetWidth < size.width) {
+            drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(24.dp.toPx()))
+        }
         val side = DRAWER_SIDE_PADDING_DP * unit
         val barTop = STATUS_BAR_DP * unit
         val barHeight = SEARCH_BAR_DP * unit
         drawRoundRect(
             searchBar,
-            topLeft = Offset(side * 2f, barTop),
-            size = Size(size.width - side * 4f, barHeight),
+            topLeft = Offset(sheetLeft + side * 2f, barTop),
+            size = Size(sheetWidth - side * 4f, barHeight),
             cornerRadius = CornerRadius(barHeight / 2f),
         )
         val gridTop = barTop + barHeight + SEARCH_GAP_DP * unit
-        val cellW = (size.width - 2 * side) / columns
+        val cellW = (sheetWidth - 2 * side) / columns
         val iconDp = BaseIconSize.value * iconScale
         val cellH = unit * (iconDp + (if (showLabels) DRAWER_LABEL_DP else 0f) + 2 * DRAWER_CELL_PADDING_DP)
         // only whole rows are drawn, as a list that is scrolled to the top would show them
         var row = 0
         while (gridTop + cellH * (row + 1) <= size.height - side) {
             for (col in 0 until columns) {
-                val center = Offset(side + cellW * (col + 0.5f), gridTop + cellH * (row + 0.5f))
+                val center = Offset(sheetLeft + side + cellW * (col + 0.5f), gridTop + cellH * (row + 0.5f))
                 drawIconWithLabel(dot, labelColor, center, diameter, unit, showLabels)
             }
             row++
