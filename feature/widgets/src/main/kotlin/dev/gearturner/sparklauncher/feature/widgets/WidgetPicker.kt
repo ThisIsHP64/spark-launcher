@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -121,6 +122,7 @@ fun WidgetPicker(
     // otherwise it stays composed only until its closing slide has finished
     if (!controller.isOpen && !draggingFromPicker && progress.value == 0f) return
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val creators by viewModel.creators.collectAsStateWithLifecycle()
     val search = rememberTextFieldState()
     LaunchedEffect(controller.packageFilter) { viewModel.setPackageFilter(controller.packageFilter) }
     LaunchedEffect(search) { snapshotFlow { search.text.toString() }.collect(viewModel::setQuery) }
@@ -188,7 +190,7 @@ fun WidgetPicker(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         )
-        if (groups.isEmpty()) {
+        if (groups.isEmpty() && creators.isEmpty()) {
             Text(
                 stringResource(R.string.widget_picker_empty),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -199,6 +201,9 @@ fun WidgetPicker(
             contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            items(creators, key = { "create:${it.key}" }) { provider ->
+                CreateWidgetCard(provider, controller, onAdd)
+            }
             items(groups, key = { "${it.appLabel}:${it.widgets.first().key}" }) { group ->
                 WidgetGroupRow(group, controller, dragController, onAdd)
             }
@@ -248,7 +253,7 @@ private fun WidgetCard(
     val haptics = LocalHapticFeedback.current
     val cellWidth = controller.cellWidthDp.takeIf { it > 0f } ?: DEFAULT_CELL_DP
     val cellHeight = controller.cellHeightDp.takeIf { it > 0f } ?: DEFAULT_CELL_DP
-    val span = defaultSpan(provider.sizeSpec, cellWidth, cellHeight, controller.columns.coerceAtLeast(1), controller.rows.coerceAtLeast(1))
+    val span = pickerSpan(provider, controller)
     val fullWidth = (cellWidth * span.x).dp
     val fullHeight = (cellHeight * span.y).dp
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -309,6 +314,59 @@ private fun WidgetCard(
             )
         }
     }
+}
+
+/**
+ * an entry for a widget that is built from scratch in its own setup screen, such as one described
+ * to an assistant. tapping it places the widget the usual way, which opens that setup screen, and
+ * backing out of the screen leaves nothing on home.
+ */
+@Composable
+private fun CreateWidgetCard(
+    provider: WidgetProvider,
+    controller: WidgetPickerController,
+    onAdd: (WidgetProvider, Span) -> Unit,
+) {
+    val createLabel = stringResource(R.string.widget_picker_create, provider.label)
+    Surface(
+        onClick = { onAdd(provider, pickerSpan(provider, controller)) },
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { onClick(label = createLabel) { onAdd(provider, pickerSpan(provider, controller)); true } },
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(provider.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    provider.description ?: stringResource(R.string.widget_picker_create_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** the cells a widget takes when added from the picker, from its own size and the home grid */
+private fun pickerSpan(provider: WidgetProvider, controller: WidgetPickerController): Span {
+    val cellWidth = controller.cellWidthDp.takeIf { it > 0f } ?: DEFAULT_CELL_DP
+    val cellHeight = controller.cellHeightDp.takeIf { it > 0f } ?: DEFAULT_CELL_DP
+    return defaultSpan(provider.sizeSpec, cellWidth, cellHeight, controller.columns.coerceAtLeast(1), controller.rows.coerceAtLeast(1))
 }
 
 /** dragging a widget hides the picker so home is there to drop on, and lifts it at its real size */

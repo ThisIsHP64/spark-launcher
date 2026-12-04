@@ -26,6 +26,10 @@
         <intent>
             <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
+        <!-- apps whose widget setup screen builds a new widget, offered as create entries in the widget picker -->
+        <intent>
+            <action android:name="com.android.launcher3.widgets.ACTION_CREATE" />
+        </intent>
         <!-- pixel's battery widget lives in an app with no launcher icon and a non exported provider, which no intent query can reveal -->
         <package android:name="com.google.android.settings.intelligence" />
         <!-- used only to find the default phone, browser, and camera apps for the starter dock -->

@@ -43,6 +43,16 @@ class WidgetPickerViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** widgets whose setup screen builds a new widget, shown above the list as create entries */
+    val creators: StateFlow<List<WidgetProvider>> = combine(
+        widgets.providers,
+        query,
+        packageFilter,
+    ) { providers, q, filter ->
+        createEntries(providers, q, filter)
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun setQuery(value: String) {
         query.value = value.take(64)
     }
@@ -62,7 +72,8 @@ internal fun groupWidgets(
     val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
     val needle = query.trim().lowercase(Locale.ROOT)
     return providers
-        .filter { packageFilter == null || it.key.packageName == packageFilter }
+        // a provider that asks to be hidden is either reached through its create entry or not at all
+        .filter { !it.hiddenFromPicker && (packageFilter == null || it.key.packageName == packageFilter) }
         .groupBy { it.key.packageName to it.key.userSerial }
         .map { (owner, widgets) ->
             val app = appLabels.firstOrNull { it.first.packageName == owner.first && it.first.userSerial == owner.second }
@@ -78,4 +89,20 @@ internal fun groupWidgets(
             if (matching.isEmpty()) null else group.copy(widgets = matching)
         }
         .sortedWith { a, b -> collator.compare(a.appLabel, b.appLabel) }
+}
+
+/** create entries matching the app filter and search, sorted by name */
+internal fun createEntries(
+    providers: List<WidgetProvider>,
+    query: String,
+    packageFilter: String?,
+): List<WidgetProvider> {
+    val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
+    val needle = query.trim().lowercase(Locale.ROOT)
+    return providers
+        .filter { it.creates && (packageFilter == null || it.key.packageName == packageFilter) }
+        .filter { needle.isEmpty() || it.label.lowercase(Locale.ROOT).contains(needle) }
+        // one app can be installed in several profiles; the first profile's entry is enough
+        .distinctBy { it.key.packageName to it.key.className }
+        .sortedWith { a, b -> collator.compare(a.label, b.label) }
 }
