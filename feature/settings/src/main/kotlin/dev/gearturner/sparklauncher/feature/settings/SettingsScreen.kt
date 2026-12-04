@@ -203,7 +203,9 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
         val shownParent = shown.parent(license)
         val licenseParagraphs = if (shown == SettingsPage.LICENSE) rememberLicenseParagraphs(license) else emptyList()
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            // with no bar to measure, the collapse limit is never set and the behavior would swallow
+            // every upward scroll trying to collapse it, freezing the list wherever it overflows
+            modifier = if (shown != SettingsPage.MAIN) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
             // the main page opens on spark's centered branding in the list itself, so it has no bar
             topBar = {
                 if (shown != SettingsPage.MAIN) LargeFlexibleTopAppBar(

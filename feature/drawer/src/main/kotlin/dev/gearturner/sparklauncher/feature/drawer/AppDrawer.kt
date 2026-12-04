@@ -3,6 +3,8 @@ package dev.gearturner.sparklauncher.feature.drawer
 import dev.gearturner.sparklauncher.core.apps.dotKey
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
+import android.view.RoundedCorner
+import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -50,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,10 +59,13 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Velocity
@@ -113,6 +117,25 @@ private val TopHitCorner = 24.dp
 
 // concentric with the pill shaped search bar, so the band around it reads as uniform at the corners too
 private val DrawerCornerRadius = SearchBarHeight / 2 + SearchBarInset
+
+// how many corner radii from the top of the screen the drawer's corners start flattening
+private const val CornerMorphSpan = 2f
+
+private fun morph(from: Float, to: Float, fraction: Float): Float = from + (to - from) * fraction
+
+/** the display's top corner radii in pixels for the current rotation; zero on screens with square corners */
+private data class ScreenCorners(val topStart: Float, val topEnd: Float) {
+    companion object {
+        fun of(view: View): ScreenCorners {
+            val display = view.display ?: return ScreenCorners(0f, 0f)
+            val left = display.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
+            val right = display.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius?.toFloat() ?: 0f
+            // start and end swap sides in right to left layouts
+            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            return if (rtl) ScreenCorners(right, left) else ScreenCorners(left, right)
+        }
+    }
+}
 
 @Composable
 fun AppDrawer(
@@ -190,7 +213,10 @@ fun AppDrawer(
     val closeOnOverscroll = remember(drawer) { DrawerNestedScroll(drawer) }
     val headerDrag = rememberDraggableState { delta -> drawer.dragBy(-delta) }
     val statusBars = WindowInsets.statusBars
-    val shape = RoundedCornerShape(topStart = DrawerCornerRadius, topEnd = DrawerCornerRadius)
+    val view = LocalView.current
+    // the configuration key rereads the corners after a rotation or a fold moves them
+    val screenCorners = remember(view, LocalConfiguration.current) { ScreenCorners.of(view) }
+    val drawerCornerPx = with(LocalDensity.current) { DrawerCornerRadius.toPx() }
 
     Box(
         modifier = modifier
@@ -198,8 +224,15 @@ fun AppDrawer(
             .graphicsLayer {
                 translationY = (1f - drawer.value) * size.height
                 alpha = (drawer.value * 2f).coerceAtMost(1f)
+                // a rounded sheet pressed against a square screen corner leaves wallpaper peeking
+                // through, so the corners flatten into the screen's own as the sheet reaches the top
+                val reach = (translationY / (drawerCornerPx * CornerMorphSpan)).coerceIn(0f, 1f)
+                shape = RoundedCornerShape(
+                    topStart = morph(screenCorners.topStart, drawerCornerPx, reach),
+                    topEnd = morph(screenCorners.topEnd, drawerCornerPx, reach),
+                )
+                clip = true
             }
-            .clip(shape)
             .nestedScroll(closeOnOverscroll),
     ) {
         // a surface sets the theme's text color and swallows touches, so home icons below never react
