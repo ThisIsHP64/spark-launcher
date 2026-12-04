@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- declared beside the hidden apps lock that uses it so lint can see it when checking this module alone;
+         it merges into the app manifest, and is a normal permission with no prompt -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <application>
         <!-- also listed as its own app, so settings stay reachable even while another launcher is home -->
         <activity
