@@ -4,6 +4,8 @@ import dev.gearturner.sparklauncher.core.apps.NotificationDots
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.UserManager
 import android.graphics.Color
@@ -96,6 +98,7 @@ class LauncherActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        applyOrientationPolicy(resources.configuration)
         addOnNewIntentListener(homeIntentListener)
         answerGestureContract(intent)
         widgetBinder = WidgetBindFlow(this, widgetHost)
@@ -156,6 +159,29 @@ class LauncherActivity : ComponentActivity() {
         ).also { it.show() }
     }
 
+    // folding or unfolding does not recreate the activity because the manifest handles size changes itself
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientationPolicy(newConfig)
+    }
+
+    /**
+     * locks phone sized screens to portrait, where the home layout looks cramped sideways, and lets
+     * tablet sized screens rotate freely. the smallest width stays the same through a rotation but
+     * changes when a foldable opens or closes, so a closed foldable acts like a phone and an open one
+     * acts like a tablet without any hinge detection.
+     */
+    private fun applyOrientationPolicy(config: Configuration) {
+        val wanted = if (config.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            // unspecified defers to the system, so the user's rotation lock is still respected
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        // requesting the same value again can still trigger a needless relayout pass in the window manager
+        if (requestedOrientation != wanted) requestedOrientation = wanted
+    }
+
     private fun openSettings() {
         startActivity(Intent(this, SettingsActivity::class.java))
     }
@@ -191,5 +217,10 @@ class LauncherActivity : ComponentActivity() {
         widgetViews.clear()
         removeOnNewIntentListener(homeIntentListener)
         super.onDestroy()
+    }
+
+    private companion object {
+        // the platform's own cutoff between phone and tablet layouts
+        const val TABLET_MIN_WIDTH_DP = 600
     }
 }
