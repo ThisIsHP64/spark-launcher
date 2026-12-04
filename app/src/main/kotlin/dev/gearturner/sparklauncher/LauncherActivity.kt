@@ -6,7 +6,9 @@ import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 import android.content.Intent
 import android.os.Bundle
 import android.os.UserManager
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
@@ -86,7 +88,13 @@ class LauncherActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // the default auto style turns navigation bar contrast enforcement back on, overriding the
+        // theme, which makes the system draw a translucent scrim behind the home bar; a dark
+        // transparent style keeps the wallpaper visible to the edge and leaves enforcement off
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         addOnNewIntentListener(homeIntentListener)
         answerGestureContract(intent)
