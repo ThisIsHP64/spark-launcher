@@ -89,6 +89,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -250,7 +251,7 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
                         SettingsPage.LOOK -> lookPage(settings, viewModel)
                         SettingsPage.HOME -> homePage(settings, viewModel, pinnedShortcuts?.size) { page = SettingsPage.PINNED_SHORTCUTS }
                         SettingsPage.DRAWER -> drawerPage(settings, viewModel, openHidden)
-                        SettingsPage.HIDDEN_APPS -> hiddenAppsPage(hiddenApps.takeIf { unlocked }, viewModel::unhide)
+                        SettingsPage.HIDDEN_APPS -> hiddenAppsPage(hiddenApps.takeIf { unlocked }, settings.homeMode, viewModel::unhide)
                         SettingsPage.PINNED_SHORTCUTS -> pinnedShortcutsPage(pinnedShortcuts, viewModel.hasShortcutAccess, viewModel::deleteShortcut)
                         SettingsPage.GESTURES -> gesturesPage(settings, viewModel)
                         SettingsPage.SEARCH -> searchPage(settings, viewModel)
@@ -533,15 +534,17 @@ private fun LazyListScope.drawerPage(
     }
 }
 
-/** every app hidden from the drawer, each with a way to show it again */
-private fun LazyListScope.hiddenAppsPage(apps: List<HiddenApp>?, onShow: (AppKey) -> Unit) {
+/** every hidden app, each with a way to show it again */
+private fun LazyListScope.hiddenAppsPage(apps: List<HiddenApp>?, mode: HomeMode, onShow: (AppKey) -> Unit) {
+    // home only mode hides and restores apps on the home screen, since its drawer is search only
+    val homeOnly = mode == HomeMode.HOME_ONLY
     // nothing is drawn until apps have loaded, so the empty message never flashes before the list
     if (apps == null) return
     if (apps.isEmpty()) {
         item {
             SettingsCard {
                 Text(
-                    stringResource(R.string.settings_hidden_apps_empty),
+                    stringResource(if (homeOnly) R.string.settings_hidden_apps_empty_home_only else R.string.settings_hidden_apps_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
@@ -552,7 +555,7 @@ private fun LazyListScope.hiddenAppsPage(apps: List<HiddenApp>?, onShow: (AppKey
     }
     item {
         SettingsCard {
-            apps.forEach { app -> HiddenAppRow(app, onShow) }
+            apps.forEach { app -> HiddenAppRow(app, homeOnly, onShow) }
         }
     }
     item {
@@ -566,9 +569,12 @@ private fun LazyListScope.hiddenAppsPage(apps: List<HiddenApp>?, onShow: (AppKey
 }
 
 @Composable
-private fun HiddenAppRow(app: HiddenApp, onShow: (AppKey) -> Unit) {
+private fun HiddenAppRow(app: HiddenApp, homeOnly: Boolean, onShow: (AppKey) -> Unit) {
     val icon = rememberAppIcon(app.key, HiddenAppIconSize)
-    val showLabel = stringResource(R.string.settings_hidden_apps_show_named, app.label)
+    val showLabel = stringResource(
+        if (homeOnly) R.string.settings_hidden_apps_show_named_home_only else R.string.settings_hidden_apps_show_named,
+        app.label,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -715,19 +721,24 @@ private fun Stepper(
 
 @Composable
 private fun IconScaleSlider(scale: Float, onLiveChange: (Float) -> Unit, onChange: (Float) -> Unit) {
-    var value by remember(scale) { mutableFloatStateOf(scale * 100f) }
-    SettingLabel(stringResource(R.string.settings_icon_size, value.roundToInt()))
+    // keyed on the stored value so a change made elsewhere moves the thumb too
+    val state = remember(scale) {
+        SliderState(
+            value = scale * 100f,
+            steps = 11,
+            trackRange = GridLimits.ICON_SCALE_MIN * 100f..GridLimits.ICON_SCALE_MAX * 100f,
+        )
+    }
+    SettingLabel(stringResource(R.string.settings_icon_size, state.value.roundToInt()))
     Slider(
-        value = value,
+        state = state,
         onValueChange = {
-            value = it
+            state.value = it
             // only the preview follows the drag; the setting itself is written on release
             onLiveChange(it.roundToInt() / 100f)
         },
         // icons re-render once per release instead of once per frame of the drag
-        onValueChangeFinished = { onChange(value.roundToInt() / 100f) },
-        valueRange = GridLimits.ICON_SCALE_MIN * 100f..GridLimits.ICON_SCALE_MAX * 100f,
-        steps = 11,
+        onValueChangeFinished = { onChange(state.value.roundToInt() / 100f) },
         modifier = Modifier.padding(horizontal = 24.dp),
     )
 }
@@ -818,21 +829,20 @@ private fun SeedColorPicker(selected: Int, onSelect: (Int) -> Unit, onPreview: (
             }
         }
     }
-    var hue by remember(selected) { mutableFloatStateOf(hueOf(selected)) }
+    val hue = remember(selected) { SliderState(value = hueOf(selected), trackRange = 0f..359f) }
     Text(
         stringResource(R.string.settings_hue),
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(start = 24.dp, top = 8.dp),
     )
     Slider(
-        value = hue,
+        state = hue,
         onValueChange = {
-            hue = it
+            hue.value = it
             // the theme follows the slider live; only the final hue is written to storage
             onPreview(seedFromHue(it))
         },
-        onValueChangeFinished = { onCommit(seedFromHue(hue)) },
-        valueRange = 0f..359f,
+        onValueChangeFinished = { onCommit(seedFromHue(hue.value)) },
         modifier = Modifier.padding(horizontal = 24.dp),
     )
 }
@@ -997,14 +1007,13 @@ private fun IconPackRow(selected: String?, viewModel: SettingsViewModel) {
 
 @Composable
 private fun CornerSlider(percent: Int, onChange: (Int) -> Unit) {
-    var value by remember(percent) { mutableFloatStateOf(percent.toFloat()) }
-    SettingLabel(stringResource(R.string.settings_corner_radius, value.roundToInt()))
+    val state = remember(percent) { SliderState(value = percent.toFloat(), trackRange = 0f..50f) }
+    SettingLabel(stringResource(R.string.settings_corner_radius, state.value.roundToInt()))
     Slider(
-        value = value,
-        onValueChange = { value = it },
+        state = state,
+        onValueChange = { state.value = it },
         // icons re-render once per release instead of once per frame of the drag
-        onValueChangeFinished = { onChange(value.roundToInt()) },
-        valueRange = 0f..50f,
+        onValueChangeFinished = { onChange(state.value.roundToInt()) },
         modifier = Modifier.padding(horizontal = 24.dp),
     )
 }

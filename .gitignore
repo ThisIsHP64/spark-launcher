@@ -22,3 +22,6 @@ signing.properties
 *.iml
 .vscode/
 .DS_Store
+
+# personal dev tools, kept local only
+tools/
