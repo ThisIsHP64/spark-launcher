@@ -2,12 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- lets launcherapps see every launchable app without the broad query_all_packages permission -->
-    <!-- added by workmanager for network constraints, which spark never uses -->
-    <uses-permission
-        android:name="android.permission.ACCESS_NETWORK_STATE"
-        tools:node="remove" />
-
     <!-- lets the swipe down gesture open the shade; a normal permission granted at install, no prompt -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
@@ -17,6 +11,7 @@
     <!-- opens the system uninstall confirmation; the user still approves every removal there -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- lets launcherapps see every launchable app without the broad query_all_packages permission -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
