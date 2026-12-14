@@ -37,6 +37,11 @@ private const val DRAWER_SIDE_PADDING_DP = 8f
 private const val STATUS_BAR_DP = 24f
 private const val SEARCH_BAR_DP = 48f
 private const val SEARCH_GAP_DP = 12f
+private const val SCREEN_CORNER_DP = 24f
+// sized like the drawer's personal and work toggle so the sketch keeps its proportions
+private const val TABS_DP = 48f
+private const val TABS_GAP_DP = 8f
+private const val TABS_CORNER_DP = 16f
 
 /**
  * the on screen size of an icon in a preview. a real icon is [BaseIconSize] times [scale] on a screen
@@ -60,7 +65,8 @@ private fun PreviewPhone(description: String, draw: DrawScope.(screenWidthDp: Fl
                 .aspectRatio(aspect)
                 .semantics { contentDescription = description },
         ) {
-            drawRoundRect(frame, cornerRadius = CornerRadius(24.dp.toPx()))
+            // scaled like everything inside it, so the pill search bar stays clear of the corners
+            drawRoundRect(frame, cornerRadius = CornerRadius(SCREEN_CORNER_DP * size.width / screenWidthDp.coerceAtLeast(1f)))
             draw(screenWidthDp)
         }
     }
@@ -127,14 +133,16 @@ internal fun GridPreview(grid: GridProfile, showLabels: Boolean, iconScale: Floa
 
 /** a sketch of the app drawer: the search bar, then as many rows of icons as fit */
 @Composable
-internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean) {
+internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, showTabs: Boolean = false) {
     val dot = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     val searchBar = MaterialTheme.colorScheme.surface
+    val tabsNote = stringResource(R.string.settings_drawer_preview_tabs)
     val description = stringResource(
         if (showLabels) R.string.settings_drawer_preview_labels else R.string.settings_drawer_preview,
         columns,
-    )
+    ).let { if (showTabs) "$it. $tabsNote" else it }
+    val activeTab = MaterialTheme.colorScheme.primaryContainer
     val sheet = MaterialTheme.colorScheme.surfaceContainerHigh
     PreviewPhone(description) { screenWidthDp ->
         val unit = size.width / screenWidthDp
@@ -143,7 +151,7 @@ internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean) 
         val sheetWidth = minOf(screenWidthDp, LargeSheetMaxWidth.value) * unit
         val sheetLeft = (size.width - sheetWidth) / 2f
         if (sheetWidth < size.width) {
-            drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(24.dp.toPx()))
+            drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(SCREEN_CORNER_DP * unit))
         }
         val side = DRAWER_SIDE_PADDING_DP * unit
         val barTop = STATUS_BAR_DP * unit
@@ -154,7 +162,18 @@ internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean) 
             size = Size(sheetWidth - side * 4f, barHeight),
             cornerRadius = CornerRadius(barHeight / 2f),
         )
-        val gridTop = barTop + barHeight + SEARCH_GAP_DP * unit
+        var gridTop = barTop + barHeight + SEARCH_GAP_DP * unit
+        if (showTabs) {
+            // the personal tab is drawn selected, as the drawer always opens on it
+            val tabsLeft = sheetLeft + side * 2f
+            val gap = TABS_GAP_DP * unit
+            val tabWidth = (sheetWidth - side * 4f - gap) / 2f
+            val tabHeight = TABS_DP * unit
+            val corner = CornerRadius(TABS_CORNER_DP * unit)
+            drawRoundRect(activeTab, topLeft = Offset(tabsLeft, gridTop), size = Size(tabWidth, tabHeight), cornerRadius = corner)
+            drawRoundRect(searchBar, topLeft = Offset(tabsLeft + tabWidth + gap, gridTop), size = Size(tabWidth, tabHeight), cornerRadius = corner)
+            gridTop += tabHeight + TABS_GAP_DP * unit
+        }
         val cellW = (sheetWidth - 2 * side) / columns
         val iconDp = BaseIconSize.value * iconScale
         val cellH = unit * (iconDp + (if (showLabels) DRAWER_LABEL_DP else 0f) + 2 * DRAWER_CELL_PADDING_DP)

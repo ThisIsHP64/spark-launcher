@@ -605,8 +605,9 @@ private fun DrawerGridCard(settings: LauncherSettings, viewModel: SettingsViewMo
     var liveScale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
     val screenClass by viewModel.screenClass.collectAsStateWithLifecycle()
     val columns = settings.grid(screenClass).drawerColumns
+    val hasWorkProfile by viewModel.hasWorkProfile.collectAsStateWithLifecycle()
     SettingsCard {
-        DrawerPreview(columns, liveScale, settings.showDrawerLabels)
+        DrawerPreview(columns, liveScale, settings.showDrawerLabels, showTabs = hasWorkProfile && settings.drawerProfileTabs)
         ScreenClassNote(screenClass)
         Stepper(stringResource(R.string.settings_columns), columns, GridLimits.DRAWER_COLUMNS) { value ->
             // drawer columns need no reflow, since nothing is placed in the drawer
@@ -621,6 +622,14 @@ private fun DrawerGridCard(settings: LauncherSettings, viewModel: SettingsViewMo
             summary = stringResource(R.string.settings_drawer_labels_summary),
             checked = settings.showDrawerLabels,
         ) { on -> viewModel.update { it.copy(showDrawerLabels = on) } }
+        if (hasWorkProfile) {
+            CardDivider()
+            SwitchRow(
+                title = stringResource(R.string.settings_drawer_profile_tabs),
+                summary = stringResource(R.string.settings_drawer_profile_tabs_summary),
+                checked = settings.drawerProfileTabs,
+            ) { on -> viewModel.update { it.copy(drawerProfileTabs = on) } }
+        }
     }
 }
 

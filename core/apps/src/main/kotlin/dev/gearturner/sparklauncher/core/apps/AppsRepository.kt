@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -247,6 +248,7 @@ class AppsRepository @Inject constructor(
         val result = ArrayList<AppInfo>()
         for (user in launcherApps.profiles) {
             val serial = userManager.getSerialNumberForUser(user)
+            val isWork = user != myUser && isWorkProfile(user)
             val activities = try {
                 launcherApps.getActivityList(null, user)
             } catch (e: SecurityException) {
@@ -262,11 +264,27 @@ class AppsRepository @Inject constructor(
                     label = info.label?.toString()?.trim().orEmpty().ifEmpty { key.packageName },
                     isManagedProfile = user != myUser,
                     firstInstallTime = info.firstInstallTime,
+                    isWorkProfile = isWork,
                 )
             }
         }
         activityIndex = index
         return result
+    }
+
+    /**
+     * android 15 can name a profile's type. older versions only ever show a launcher the main user and
+     * managed profiles, so there any other profile is the work profile.
+     */
+    private fun isWorkProfile(user: UserHandle): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return true
+        return try {
+            launcherApps.getLauncherUserInfo(user)?.userType?.let { it == UserManager.USER_TYPE_PROFILE_MANAGED } ?: true
+        } catch (e: SecurityException) {
+            // a profile removed mid load still gets sorted somewhere rather than failing the whole list
+            Log.w(TAG, "could not read a profile's type", e)
+            true
+        }
     }
 
     private companion object {

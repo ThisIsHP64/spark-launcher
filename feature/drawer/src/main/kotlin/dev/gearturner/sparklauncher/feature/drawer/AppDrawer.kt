@@ -31,8 +31,31 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -120,6 +143,12 @@ private val SearchBarInset = 16.dp
 private val DrawerCellPadding = 8.dp
 private val TopHitInset = 4.dp
 private val TopHitCorner = 24.dp
+private val ProfileToggleHeight = 48.dp
+
+// separate rounded rectangles with one fixed shape, like the quick settings tiles, so only color marks the selection
+private val ProfileToggleCorner = 16.dp
+private val ProfileToggleGap = 8.dp
+private val ProfileToggleIconSize = 18.dp
 
 // concentric with the pill shaped search bar, so the band around it reads as uniform at the corners too
 private val DrawerCornerRadius = SearchBarHeight / 2 + SearchBarInset
@@ -131,7 +160,10 @@ fun AppDrawer(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val gridState = rememberLazyGridState()
+    val personalGrid = rememberLazyGridState()
+    val workGrid = rememberLazyGridState()
+    val pagerState = rememberPagerState { DrawerTab.entries.size }
+    val scope = rememberCoroutineScope()
     // the field owns its text so typing never waits on the view model, which kept resetting the cursor
     val searchState = rememberTextFieldState()
     val focusManager = LocalFocusManager.current
@@ -147,9 +179,17 @@ fun AppDrawer(
     LaunchedEffect(searchState) {
         snapshotFlow { searchState.text.toString() }.collect(viewModel::onQueryChange)
     }
-    // the highlighted top hit is what the go key opens, so it has to stay in view as the query changes
+    // the page in view decides which profile search and the go key work on, whether reached by tap or swipe
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { viewModel.selectTab(DrawerTab.entries[it]) }
+    }
+    // the highlighted top hit is what the go key opens, so it has to stay in view as the query changes.
+    // requests rather than suspending scrolls, since a page never shown has no layout to wait for
     LaunchedEffect(state.query) {
-        if (state.query.isNotBlank()) gridState.scrollToItem(0)
+        if (state.query.isNotBlank()) {
+            personalGrid.requestScrollToItem(0)
+            workGrid.requestScrollToItem(0)
+        }
     }
     // a fully closed drawer resets so the next open starts at the top with an empty search
     LaunchedEffect(drawer, dragController) {
@@ -160,7 +200,10 @@ fun AppDrawer(
                 keyboard?.hide()
                 focusManager.clearFocus()
                 searchState.clearText()
-                gridState.scrollToItem(0)
+                personalGrid.requestScrollToItem(0)
+                workGrid.requestScrollToItem(0)
+                pagerState.requestScrollToPage(0)
+                viewModel.selectTab(DrawerTab.PERSONAL)
             }
         }
     }
@@ -266,7 +309,7 @@ fun AppDrawer(
                             .padding(32.dp),
                     )
                 }
-                if (state.entries.isEmpty() && state.results.isEmpty && state.query.isNotBlank()) {
+                if (state.shownEntries.isEmpty() && state.results.isEmpty && state.query.isNotBlank()) {
                     Text(
                         text = stringResource(R.string.drawer_no_results, state.query),
                         style = MaterialTheme.typography.bodyLarge,
@@ -276,33 +319,165 @@ fun AppDrawer(
                             .padding(32.dp),
                     )
                 }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(state.columns),
-                    state = gridState,
-                    contentPadding = PaddingValues(
-                        start = 8.dp,
-                        end = 8.dp,
-                        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
-                    ),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    val topHit = state.topHit
-                    state.results.calculation?.let { calculatorRow(state.query.trim(), it) }
-                    val shown = if (searchOnly && state.query.isBlank()) emptyList() else state.entries
-                    itemsIndexed(shown, key = { _, entry -> entry.app.key.toString() }) { index, entry ->
-                        DrawerItem(
-                            entry = entry,
-                            topHit = index == 0 && topHit is TopHit.App,
-                            iconScale = state.settings.iconScale,
-                            showLabels = state.settings.showDrawerLabels,
+                if (state.hasWorkProfile) {
+                    ProfileTabs(
+                        pagerState = pagerState,
+                        onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
+                    )
+                    // the pager only claims sideways drags, so vertical scrolls still reach the drawer's close gesture
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        val tab = DrawerTab.entries[page]
+                        DrawerGrid(
+                            entries = state.entriesFor(tab),
+                            state = state,
+                            gridState = if (tab == DrawerTab.WORK) workGrid else personalGrid,
+                            searchOnly = searchOnly,
                             viewModel = viewModel,
                             drawer = drawer,
                         )
                     }
-                    searchSections(state.results, topHit, viewModel)
+                } else {
+                    DrawerGrid(
+                        entries = state.entries,
+                        state = state,
+                        gridState = personalGrid,
+                        searchOnly = searchOnly,
+                        viewModel = viewModel,
+                        drawer = drawer,
+                    )
                 }
             }
         }
+    }
+}
+
+/**
+ * how much of each tile the highlight covers at a pager position from 0 (personal) to 1 (work).
+ * the leading edge crosses during the first half of a swipe and the trailing edge during the second,
+ * so halfway through the highlight spans both tiles before settling on the destination.
+ */
+internal fun profileHighlight(progress: Float): Pair<Float, Float> {
+    val p = progress.coerceIn(0f, 1f)
+    val personal = 1f - (p * 2f - 1f).coerceIn(0f, 1f)
+    val work = (p * 2f).coerceIn(0f, 1f)
+    return personal to work
+}
+
+@Composable
+private fun ProfileTabs(pagerState: PagerState, onSelect: (Int) -> Unit) {
+    // read lazily so dragging redraws the highlight without recomposing the drawer every frame
+    val progress = { pagerState.currentPage + pagerState.currentPageOffsetFraction }
+    // theme roles rather than fixed colors, so the toggle follows the wallpaper like the rest of the system
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val highlight = MaterialTheme.colorScheme.primaryContainer
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ProfileToggleGap),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = SearchBarInset, end = SearchBarInset, bottom = DrawerCellPadding)
+            .height(ProfileToggleHeight)
+            .selectableGroup()
+            .drawBehind {
+                val gap = ProfileToggleGap.toPx()
+                val corner = CornerRadius(ProfileToggleCorner.toPx())
+                val tile = (size.width - gap) / 2f
+                val (personal, work) = profileHighlight(progress())
+                // edges are worked out left to right, then mirrored so the highlight follows the row in rtl
+                val start = (tile + gap) * (1f - personal)
+                val end = tile + (tile + gap) * work
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                fun x(left: Float, right: Float) = if (rtl) size.width - right else left
+                drawRoundRect(track, Offset(0f, 0f), Size(tile, size.height), corner)
+                drawRoundRect(track, Offset(tile + gap, 0f), Size(tile, size.height), corner)
+                drawRoundRect(highlight, Offset(x(start, end), 0f), Size(end - start, size.height), corner)
+            },
+    ) {
+        DrawerTab.entries.forEachIndexed { index, tab ->
+            val (label, icon) = when (tab) {
+                DrawerTab.PERSONAL -> R.string.drawer_tab_personal to Icons.Outlined.Person
+                DrawerTab.WORK -> R.string.drawer_tab_work to Icons.Outlined.WorkOutline
+            }
+            ProfileTile(
+                label = stringResource(label),
+                icon = icon,
+                selected = pagerState.currentPage == index,
+                coverage = {
+                    val (personal, work) = profileHighlight(progress())
+                    if (tab == DrawerTab.PERSONAL) personal else work
+                },
+                onClick = { onSelect(index) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileTile(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    coverage: () -> Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // text follows the highlight across the tile so it never sits light on light or dark on dark mid swipe
+    val content = lerp(
+        MaterialTheme.colorScheme.onSurfaceVariant,
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        coverage(),
+    )
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(ProfileToggleCorner))
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+    ) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(ProfileToggleIconSize))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = content, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun DrawerGrid(
+    entries: List<DrawerEntry>,
+    state: DrawerUiState,
+    gridState: LazyGridState,
+    searchOnly: Boolean,
+    viewModel: DrawerViewModel,
+    drawer: DrawerController,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(state.columns),
+        state = gridState,
+        contentPadding = PaddingValues(
+            start = 8.dp,
+            end = 8.dp,
+            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
+        ),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        val topHit = state.topHit
+        state.results.calculation?.let { calculatorRow(state.query.trim(), it) }
+        val shown = if (searchOnly && state.query.isBlank()) emptyList() else entries
+        items(shown, key = { entry -> entry.app.key.toString() }) { entry ->
+            DrawerItem(
+                entry = entry,
+                // matched by key so the other page, seen mid swipe, never highlights its own first app
+                topHit = topHit is TopHit.App && topHit.entry.app.key == entry.app.key,
+                iconScale = state.settings.iconScale,
+                showLabels = state.settings.showDrawerLabels,
+                viewModel = viewModel,
+                drawer = drawer,
+            )
+        }
+        searchSections(state.results, topHit, viewModel)
     }
 }
 

@@ -61,16 +61,31 @@ data class DrawerEntry(
     val swipeDown: SwipeChoice? = null,
 )
 
+/** the drawer's profile tabs, in the order they are shown and paged */
+enum class DrawerTab { PERSONAL, WORK }
+
 data class DrawerUiState(
     val query: String = "",
+    /** every visible app when there is no work profile, otherwise only the personal ones */
     val entries: List<DrawerEntry> = emptyList(),
+    val workEntries: List<DrawerEntry> = emptyList(),
+    /** tabs appear only while a work profile exists, so a phone without one keeps the plain drawer */
+    val hasWorkProfile: Boolean = false,
+    val tab: DrawerTab = DrawerTab.PERSONAL,
     val settings: LauncherSettings = LauncherSettings(),
     val results: SearchResults = SearchResults(),
     /** columns of the screen class the drawer is on, since each class keeps its own grid */
     val columns: Int = settings.drawerColumns,
 ) {
+    /** a tab left selected after the work profile goes away falls back to the personal list */
+    fun entriesFor(tab: DrawerTab): List<DrawerEntry> =
+        if (tab == DrawerTab.WORK && hasWorkProfile) workEntries else entries
+
+    /** search stays inside the selected tab, since a work app looks just like its personal twin */
+    val shownEntries: List<DrawerEntry> get() = entriesFor(tab)
+
     /** what the keyboard's go key opens, and so what the drawer highlights */
-    val topHit: TopHit? get() = if (query.isBlank()) null else topHitOf(entries, results)
+    val topHit: TopHit? get() = if (query.isBlank()) null else topHitOf(shownEntries, results)
 }
 
 /** the single result enter opens: the best app, or when no app matches, the first other result */
@@ -109,6 +124,7 @@ class DrawerViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
+    private val tab = MutableStateFlow(DrawerTab.PERSONAL)
 
     @Volatile
     private var latestOverrides: Map<AppKey, AppOverride> = emptyMap()
@@ -131,11 +147,17 @@ class DrawerViewModel @Inject constructor(
 
     private val results = search.results(query)
 
-    val state: StateFlow<DrawerUiState> = combine(sortedEntries, query, settingsRepository.settings, results, screens.screenClass) { sorted, q, s, r, screenClass ->
+    private val queryAndTab = combine(query, tab, ::Pair)
+
+    val state: StateFlow<DrawerUiState> = combine(sortedEntries, queryAndTab, settingsRepository.settings, results, screens.screenClass) { sorted, (q, t), s, r, screenClass ->
+        val lists = profileLists(sorted, q, tabs = s.drawerProfileTabs)
         // results trail the query by a short debounce; stale ones are dropped rather than shown for the wrong text
         DrawerUiState(
             query = q,
-            entries = visibleEntries(sorted, q),
+            entries = lists.personal,
+            workEntries = lists.work,
+            hasWorkProfile = lists.hasWorkProfile,
+            tab = t,
             settings = s,
             results = if (r.query == q) r else SearchResults(),
             columns = s.grid(screenClass).drawerColumns,
@@ -146,6 +168,10 @@ class DrawerViewModel @Inject constructor(
     fun onQueryChange(value: String) {
         // a cap keeps a pasted wall of text from making every keystroke scan megabytes
         query.value = value.take(MAX_QUERY_LENGTH)
+    }
+
+    fun selectTab(value: DrawerTab) {
+        tab.value = value
     }
 
     fun launch(app: AppInfo, request: LaunchRequest) {
@@ -275,6 +301,27 @@ private fun AppInfo.toEntry(
  * hidden apps never show here, search included, so they cannot be found from the drawer. they come
  * back only through the hidden apps page in settings, which is behind authentication.
  */
+internal data class ProfileLists(
+    val personal: List<DrawerEntry>,
+    val work: List<DrawerEntry>,
+    val hasWorkProfile: Boolean,
+)
+
+/**
+ * splits the drawer by profile. the work profile counts as present even when every work app is
+ * hidden, so hiding apps never makes the tabs vanish from under the user. with tabs turned off
+ * every app shares one list, as the drawer was before tabs existed.
+ */
+internal fun profileLists(sorted: List<DrawerEntry>, query: String, tabs: Boolean = true): ProfileLists {
+    if (!tabs) return ProfileLists(personal = visibleEntries(sorted, query), work = emptyList(), hasWorkProfile = false)
+    val (work, personal) = sorted.partition { it.app.isWorkProfile }
+    return ProfileLists(
+        personal = visibleEntries(personal, query),
+        work = visibleEntries(work, query),
+        hasWorkProfile = work.isNotEmpty(),
+    )
+}
+
 internal fun visibleEntries(sorted: List<DrawerEntry>, query: String): List<DrawerEntry> {
     val shown = sorted.filterNot { it.hidden }
     if (query.isBlank()) return shown

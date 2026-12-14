@@ -16,6 +16,8 @@
     <string name="drawer_no_results">No apps match \"%1$s\"</string>
     <string name="drawer_swipe_actions">Swipe actions</string>
     <string name="drawer_swipe_not_saved">Could not save the swipe action</string>
+    <string name="drawer_tab_personal">Personal</string>
+    <string name="drawer_tab_work">Work</string>
     <string name="drawer_launch_failed">Could not open %1$s</string>
     <string name="search_section_shortcuts">Shortcuts</string>
     <string name="search_section_contacts">Contacts</string>

@@ -16,7 +16,9 @@ data class AppKey(
 data class AppInfo(
     val key: AppKey,
     val label: String,
-    /** true for work profile and private space apps, which get a badge and their own drawer tab later */
+    /** true for any profile other than the main user, such as a work profile or a clone profile */
     val isManagedProfile: Boolean,
     val firstInstallTime: Long,
+    /** true only for a managed work profile, whose apps get their own drawer tab */
+    val isWorkProfile: Boolean = false,
 )

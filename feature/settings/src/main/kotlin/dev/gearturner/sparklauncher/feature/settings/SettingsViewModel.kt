@@ -86,6 +86,11 @@ class SettingsViewModel @Inject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** the tabs switch is offered only while a work profile exists, since without one it changes nothing */
+    val hasWorkProfile: StateFlow<Boolean> = apps.apps.filterNotNull()
+        .map { list -> list.any { it.isWorkProfile } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** apps hidden from the drawer, by the name the drawer would show; null until apps have loaded */
     val hiddenApps: StateFlow<List<HiddenApp>?> = combine(apps.apps.filterNotNull(), overrides.overrides) { installed, appOverrides ->
         hiddenAppsOf(installed, appOverrides, Collator.getInstance())

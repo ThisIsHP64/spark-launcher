@@ -87,6 +87,7 @@
     <string name="settings_grid_for_compact">For phone sized screens, including a closed foldable</string>
     <string name="settings_grid_for_large">For large screens, such as an open foldable or a tablet</string>
     <string name="settings_drawer_preview">Drawer of %1$d columns</string>
+    <string name="settings_drawer_preview_tabs">Personal and work tabs at the top</string>
     <string name="settings_drawer_preview_labels">Drawer of %1$d columns with labels</string>
     <string name="settings_columns">Columns</string>
     <string name="settings_rows">Rows</string>
@@ -111,6 +112,8 @@
     <string name="settings_label_lines_two">Two</string>
     <string name="settings_drawer_labels">Labels in the drawer</string>
     <string name="settings_drawer_labels_summary">Show app names under drawer icons</string>
+    <string name="settings_drawer_profile_tabs">Personal and work tabs</string>
+    <string name="settings_drawer_profile_tabs_summary">Show work apps on their own tab</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_continue">Continue</string>
     <string name="settings_page_gestures">Gestures</string>

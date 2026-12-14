@@ -104,6 +104,8 @@ data class LauncherSettings(
     /** a dot on apps with notifications; needs notification access, granted in system settings */
     val notificationDots: Boolean = true,
     val showDrawerLabels: Boolean = true,
+    /** splits the drawer into personal and work tabs; only matters while a work profile exists */
+    val drawerProfileTabs: Boolean = true,
     /** long names wrap onto a second line instead of being cut off */
     val labelLines: Int = 1,
     val iconShape: IconShape = IconShape.CIRCLE,
