@@ -27,21 +27,16 @@ import dev.gearturner.sparklauncher.core.ui.LocalWidgetPicker
 import dev.gearturner.sparklauncher.feature.widgets.LocalWidgetBinder
 import dev.gearturner.sparklauncher.feature.widgets.WidgetBinder
 import kotlin.math.roundToInt
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -563,33 +557,6 @@ private fun HomeEvents(viewModel: HomeViewModel) {
                 HomeEvent.SwipeNotSaved -> resources.getString(R.string.workspace_swipe_not_saved)
             }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
-    }
-}
-
-@Composable
-private fun PageIndicator(pagerState: PagerState) {
-    if (pagerState.pageCount <= 1) return
-    val description = stringResource(
-        R.string.workspace_page_indicator,
-        pagerState.currentPage + 1,
-        pagerState.pageCount,
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .semantics { contentDescription = description },
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        repeat(pagerState.pageCount) { index ->
-            val alpha = if (index == pagerState.currentPage) 1f else 0.45f
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 3.dp)
-                    .size(6.dp)
-                    .background(Color.White.copy(alpha = alpha), CircleShape),
-            )
         }
     }
 }
