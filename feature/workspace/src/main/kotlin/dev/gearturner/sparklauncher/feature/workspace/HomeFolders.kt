@@ -466,7 +466,7 @@ private fun TrackFolderDrag(
                 drag.reset()
                 return@collect
             }
-            val payload = session?.payload as? DragPayload.Existing
+            val payload = session.payload as? DragPayload.Existing
             val fromHere = session.origin == DragOrigin.Folder &&
                 folder.children.any { it.itemId == payload?.itemId }
             val fromOutside = incoming && !fromHere && acceptsIncoming(session.payload)
