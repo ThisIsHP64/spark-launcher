@@ -1,6 +1,8 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -94,6 +96,13 @@ private val HeaderGap = 8.dp
 /** the rounding of the sheet's top corners while it slides, and always when it is narrower than the screen */
 private val SheetCorner = 28.dp
 
+// material's emphasized pair: the sheet arrives fast and settles gently, then leaves by easing in and
+// speeding off the bottom edge. exits run shorter than entrances so dismissing never feels sluggish
+private val OpenEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private const val OPEN_DURATION_MS = 400
+private val CloseEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+private const val CLOSE_DURATION_MS = 200
+
 /**
  * lists every widget by app. tapping one adds it to the first free spot; long pressing and
  * dragging carries it onto home. it lives in the launcher window, not a dialog, so a drag that
@@ -108,13 +117,15 @@ fun WidgetPicker(
 ) {
     val dragController = LocalDragController.current
     val draggingFromPicker = dragController?.session?.origin == DragOrigin.WidgetPicker
-    // the sheet slides up from the bottom on open and back down on close with the expressive springs
+    // the sheet slides up from the bottom on open and back down on close. tweens rather than springs,
+    // since a spring overshoots its target and lifts the sheet back into view as it closes
     val progress = remember { Animatable(0f) }
-    val motion = MaterialTheme.motionScheme
     LaunchedEffect(controller.isOpen) {
-        // opening uses the slow spring so the sheet reads as arriving rather than snapping in; closing
-        // stays quick so dismissing never feels sluggish
-        if (controller.isOpen) progress.animateTo(1f, motion.slowSpatialSpec()) else progress.animateTo(0f, motion.fastSpatialSpec())
+        if (controller.isOpen) {
+            progress.animateTo(1f, tween(OPEN_DURATION_MS, easing = OpenEasing))
+        } else {
+            progress.animateTo(0f, tween(CLOSE_DURATION_MS, easing = CloseEasing))
+        }
     }
     // a widget lifted out of the picker closes it at once, so the sheet never slides past the drag
     LaunchedEffect(draggingFromPicker) { if (draggingFromPicker) progress.snapTo(0f) }
@@ -149,8 +160,7 @@ fun WidgetPicker(
             .widthIn(max = LargeSheetMaxWidth)
             .fillMaxSize()
             .graphicsLayer {
-                // a spring overshoot past fully open would lift the sheet off the bottom edge
-                translationY = (1f - progress.value.coerceIn(0f, 1f)) * size.height
+                translationY = (1f - progress.value) * size.height
                 alpha = if (draggingFromPicker) 0f else 1f
                 shape = sheetTopShape(narrow, corner, screenCorners, translationY)
                 clip = true
