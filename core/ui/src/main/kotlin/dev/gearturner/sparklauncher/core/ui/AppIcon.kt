@@ -218,7 +218,7 @@ fun LauncherTile(
             modifier = Modifier
                 .size(iconSize)
                 .launchAnchor(anchor)
-                .graphicsLayer { alpha = if (anchor.hidden) 0f else 1f },
+                .graphicsLayer { alpha = if (anchor.hidden || anchor.coveredByFloatingIcon) 0f else 1f },
             contentAlignment = Alignment.Center,
         ) {
             // the icon is cut away around the dot so wallpaper shows through, like the pixel badge

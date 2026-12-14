@@ -155,13 +155,13 @@ class LauncherActivity : ComponentActivity() {
             contract.sendEndPosition(target.bounds, iconSurface = null, onFinished = null)
             return
         }
-        target.anchor.hidden = true
+        target.anchor.coveredByFloatingIcon = true
         floatingIcon = FloatingIconSurface(
             activity = this,
             bounds = target.bounds,
             icon = bitmap,
             onReady = { surface, onFinished -> contract.sendEndPosition(target.bounds, surface, onFinished) },
-            onDismissed = { target.anchor.hidden = false },
+            onDismissed = { target.anchor.coveredByFloatingIcon = false },
         ).also { it.show() }
     }
 

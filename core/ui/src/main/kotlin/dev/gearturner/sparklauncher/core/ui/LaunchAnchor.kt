@@ -36,8 +36,14 @@ class LaunchAnchor internal constructor(private val view: View) {
     var icon: ImageBitmap? = null
         internal set
 
-    /** hides the real icon while a floating copy stands in for it during the close animation */
+    /** hides the whole tile, icon and label, while a dragged copy carries both */
     var hidden by mutableStateOf(false)
+
+    /**
+     * hides only the icon graphic while a floating copy stands in for it during the close animation,
+     * so the label stays put underneath instead of waiting for the animation to finish
+     */
+    var coveredByFloatingIcon by mutableStateOf(false)
 
     internal fun update(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
