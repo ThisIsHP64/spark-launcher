@@ -327,9 +327,9 @@ private fun WidgetCard(
 }
 
 /**
- * an entry for a widget that is built from scratch in its own setup screen, such as one described
- * to an assistant. tapping it places the widget the usual way, which opens that setup screen, and
- * backing out of the screen leaves nothing on home.
+ * an entry for gemini's widget that is built from scratch in its own setup screen. tapping it places
+ * the widget the usual way, which opens that setup screen, and backing out of the screen leaves
+ * nothing on home. the text is fixed rather than the provider's own label and description.
  */
 @Composable
 private fun CreateWidgetCard(
@@ -337,7 +337,7 @@ private fun CreateWidgetCard(
     controller: WidgetPickerController,
     onAdd: (WidgetProvider, Span) -> Unit,
 ) {
-    val createLabel = stringResource(R.string.widget_picker_create, provider.label)
+    val createLabel = stringResource(R.string.widget_picker_create)
     Surface(
         onClick = { onAdd(provider, pickerSpan(provider, controller)) },
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -359,9 +359,9 @@ private fun CreateWidgetCard(
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(provider.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(createLabel, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    provider.description ?: stringResource(R.string.widget_picker_create_hint),
+                    stringResource(R.string.widget_picker_create_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

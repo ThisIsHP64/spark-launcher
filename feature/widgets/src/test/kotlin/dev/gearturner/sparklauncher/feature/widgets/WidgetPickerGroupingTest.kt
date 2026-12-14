@@ -33,7 +33,7 @@ class WidgetPickerGroupingTest {
     )
 
     private val clock = widget("com.example.clock", "Clock")
-    private val creator = widget("com.example.create", "Create My Widget", hidden = true, creates = true)
+    private val creator = widget(GEMINI_WIDGET_PACKAGE, "Create My Widget", hidden = true, creates = true)
     private val hiddenOnly = widget("com.example.secret", "Secret", hidden = true)
 
     @Test
@@ -51,6 +51,15 @@ class WidgetPickerGroupingTest {
     }
 
     @Test
+    fun otherAppsWithACreateScreenGetNoEntry() {
+        val other = widget("com.example.create", "Make A Widget", hidden = true, creates = true)
+
+        val entries = createEntries(listOf(creator, other), query = "", packageFilter = null)
+
+        assertEquals(listOf(creator), entries)
+    }
+
+    @Test
     fun createEntriesFollowTheSearch() {
         val providers = listOf(clock, creator)
 
@@ -62,13 +71,13 @@ class WidgetPickerGroupingTest {
     fun createEntriesFollowTheAppFilter() {
         val providers = listOf(clock, creator)
 
-        assertEquals(listOf(creator), createEntries(providers, query = "", packageFilter = "com.example.create"))
+        assertEquals(listOf(creator), createEntries(providers, query = "", packageFilter = GEMINI_WIDGET_PACKAGE))
         assertTrue(createEntries(providers, query = "", packageFilter = "com.example.clock").isEmpty())
     }
 
     @Test
     fun anAppInSeveralProfilesGetsOneCreateEntry() {
-        val workCopy = widget("com.example.create", "Create My Widget", userSerial = 10, hidden = true, creates = true)
+        val workCopy = widget(GEMINI_WIDGET_PACKAGE, "Create My Widget", userSerial = 10, hidden = true, creates = true)
 
         val entries = createEntries(listOf(creator, workCopy), query = "", packageFilter = null)
 

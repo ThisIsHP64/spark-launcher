@@ -91,6 +91,12 @@ internal fun groupWidgets(
         .sortedWith { a, b -> collator.compare(a.appLabel, b.appLabel) }
 }
 
+/**
+ * the one app whose create screen gets an entry. the card's text names gemini, so another app
+ * answering the same create action is left out rather than shown under that name
+ */
+internal const val GEMINI_WIDGET_PACKAGE = "com.google.android.apps.yourwidget"
+
 /** create entries matching the app filter and search, sorted by name */
 internal fun createEntries(
     providers: List<WidgetProvider>,
@@ -100,7 +106,8 @@ internal fun createEntries(
     val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
     val needle = query.trim().lowercase(Locale.ROOT)
     return providers
-        .filter { it.creates && (packageFilter == null || it.key.packageName == packageFilter) }
+        .filter { it.creates && it.key.packageName == GEMINI_WIDGET_PACKAGE }
+        .filter { packageFilter == null || it.key.packageName == packageFilter }
         .filter { needle.isEmpty() || it.label.lowercase(Locale.ROOT).contains(needle) }
         // one app can be installed in several profiles; the first profile's entry is enough
         .distinctBy { it.key.packageName to it.key.className }
