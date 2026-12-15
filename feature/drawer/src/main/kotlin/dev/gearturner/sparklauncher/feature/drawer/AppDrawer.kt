@@ -191,6 +191,14 @@ fun AppDrawer(
             workGrid.requestScrollToItem(0)
         }
     }
+    // an app lifted out of search results heads for home, so the keyboard must not cover the dock
+    // and bottom rows it may land on. the search text itself is still cleared once the drawer closes
+    LaunchedEffect(draggingFromDrawer) {
+        if (draggingFromDrawer) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
+    }
     // a fully closed drawer resets so the next open starts at the top with an empty search
     LaunchedEffect(drawer, dragController) {
         snapshotFlow { drawer.value == 0f && dragController?.session == null }.collect { closed ->

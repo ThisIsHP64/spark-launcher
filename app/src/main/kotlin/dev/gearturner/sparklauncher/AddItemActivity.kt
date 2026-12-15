@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +84,7 @@ import dev.gearturner.sparklauncher.feature.widgets.WidgetPreview
 import dev.gearturner.sparklauncher.feature.widgets.WidgetProvider
 import dev.gearturner.sparklauncher.feature.widgets.WidgetRepository
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -114,9 +118,24 @@ class AddItemActivity : ComponentActivity() {
 
     private lateinit var widgetBinder: WidgetBindFlow
 
+    /**
+     * whether the sheet's dim shows. this activity opens in a task of its own, and the system slides
+     * a whole task in and out with its own animation whatever the window asks for, so a dim drawn
+     * during that slide moves with it. it waits for the slide to end, and fades out before closing.
+     */
+    private var scrimShown by mutableStateOf(false)
+
+    /** set once closing has begun, so a late enter callback cannot bring the dim back */
+    private var closing = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         widgetBinder = WidgetBindFlow(this, widgetHost)
+        // the enter callback is not promised on every device, so the dim never waits longer than this
+        lifecycleScope.launch {
+            delay(SCRIM_FALLBACK_MS)
+            showScrim()
+        }
         // the request object comes from outside the app, so anything unexpected simply closes the dialog
         val request = try {
             launcherApps.getPinItemRequest(intent)?.takeIf { it.isValid }
@@ -129,6 +148,27 @@ class AddItemActivity : ComponentActivity() {
             LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET ->
                 request.getAppWidgetProviderInfo(this)?.let { showWidget(request, widgets.toProvider(it)) } ?: finish()
             else -> finish()
+        }
+    }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        showScrim()
+    }
+
+    private fun showScrim() {
+        if (!closing) scrimShown = true
+    }
+
+    /** fades the dim away first, so the system's closing slide only carries the sheet */
+    private fun fadeOutThenFinish() {
+        if (closing || isFinishing) return
+        closing = true
+        if (!scrimShown) return finish()
+        scrimShown = false
+        lifecycleScope.launch {
+            delay(SCRIM_FADE_OUT_MS.toLong())
+            finish()
         }
     }
 
@@ -195,9 +235,17 @@ class AddItemActivity : ComponentActivity() {
     ) {
         setContent {
             SparkTheme {
+                val scrimFraction by animateFloatAsState(
+                    targetValue = if (scrimShown) 1f else 0f,
+                    animationSpec = tween(if (scrimShown) SCRIM_FADE_IN_MS else SCRIM_FADE_OUT_MS),
+                    label = "add_sheet_scrim",
+                )
+                val scrim = BottomSheetDefaults.ScrimColor
                 ModalBottomSheet(
+                    // a swipe, back press or tap outside has already hidden the sheet and its dim
                     onDismissRequest = ::finish,
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    scrimColor = scrim.copy(alpha = scrim.alpha * scrimFraction),
                 ) {
                     Column(
                         modifier = Modifier
@@ -242,7 +290,7 @@ class AddItemActivity : ComponentActivity() {
                             ) { Text(stringResource(R.string.add_shortcut_use_for_swipe)) }
                         }
                         TextButton(
-                            onClick = ::finish,
+                            onClick = ::fadeOutThenFinish,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
@@ -409,7 +457,7 @@ class AddItemActivity : ComponentActivity() {
 
     private fun finishWith(message: Int) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        finish()
+        fadeOutThenFinish()
     }
 
     /** a shortcut is shown on behalf of a launchable activity of its app, which also supplies its badge */
@@ -427,6 +475,10 @@ class AddItemActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "AddItemActivity"
+        const val SCRIM_FADE_IN_MS = 200
+        const val SCRIM_FADE_OUT_MS = 150
+        // a little past the system's task open slide
+        const val SCRIM_FALLBACK_MS = 600L
         val ICON_PLATE = 88.dp
         // matches the side padding home keeps around its grid
         const val GRID_PADDING_DP = 8f

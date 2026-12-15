@@ -24,6 +24,19 @@ data class WidgetGroup(
     val widgets: List<WidgetProvider>,
 )
 
+/**
+ * everything the picker lists, tagged with the app filter and search it was built for. the list
+ * jumps to the top when these change, and only then, so a stale list from the last time the
+ * picker was open never leaves it scrolled partway down.
+ */
+data class PickerContent(
+    val packageFilter: String? = null,
+    val query: String = "",
+    /** widgets whose setup screen builds a new widget, shown above the list as create entries */
+    val creators: List<WidgetProvider> = emptyList(),
+    val groups: List<WidgetGroup> = emptyList(),
+)
+
 @HiltViewModel
 class WidgetPickerViewModel @Inject constructor(
     widgets: WidgetRepository,
@@ -33,25 +46,16 @@ class WidgetPickerViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val packageFilter = MutableStateFlow<String?>(null)
 
-    val groups: StateFlow<List<WidgetGroup>> = combine(
+    // one flow for both lists, so they and their tag always change together
+    val content: StateFlow<PickerContent> = combine(
         widgets.providers,
         apps.apps,
         query,
         packageFilter,
     ) { providers, installed, q, filter ->
-        groupWidgets(providers, installed.orEmpty().map { it.key to it.label }, q, filter)
+        pickerContent(providers, installed.orEmpty().map { it.key to it.label }, q, filter)
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** widgets whose setup screen builds a new widget, shown above the list as create entries */
-    val creators: StateFlow<List<WidgetProvider>> = combine(
-        widgets.providers,
-        query,
-        packageFilter,
-    ) { providers, q, filter ->
-        createEntries(providers, q, filter)
-    }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PickerContent())
 
     fun setQuery(value: String) {
         query.value = value.take(64)
@@ -61,6 +65,19 @@ class WidgetPickerViewModel @Inject constructor(
         packageFilter.value = packageName
     }
 }
+
+/** builds both lists for one filter and search, tagged with them */
+internal fun pickerContent(
+    providers: List<WidgetProvider>,
+    appLabels: List<Pair<AppKey, String>>,
+    query: String,
+    packageFilter: String?,
+): PickerContent = PickerContent(
+    packageFilter = packageFilter,
+    query = query,
+    creators = createEntries(providers, query, packageFilter),
+    groups = groupWidgets(providers, appLabels, query, packageFilter),
+)
 
 /** groups by app and profile, sorts apps and widgets by name, and filters by app or widget name */
 internal fun groupWidgets(

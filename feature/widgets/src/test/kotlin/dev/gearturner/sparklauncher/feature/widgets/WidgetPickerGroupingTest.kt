@@ -83,4 +83,33 @@ class WidgetPickerGroupingTest {
 
         assertEquals(listOf(creator), entries)
     }
+
+    @Test
+    fun contentIsTaggedWithTheFilterAndSearchItWasBuiltFor() {
+        val weather = widget("com.example.weather", "Forecast")
+        val providers = listOf(clock, weather, creator)
+
+        val filtered = pickerContent(providers, emptyList(), query = "", packageFilter = "com.example.weather")
+        assertEquals("com.example.weather", filtered.packageFilter)
+        assertEquals("", filtered.query)
+        assertEquals(listOf(listOf(weather)), filtered.groups.map { it.widgets })
+        assertTrue(filtered.creators.isEmpty())
+
+        val searched = pickerContent(providers, emptyList(), query = "clo", packageFilter = null)
+        assertEquals(null, searched.packageFilter)
+        assertEquals("clo", searched.query)
+        assertEquals(listOf(listOf(clock)), searched.groups.map { it.widgets })
+    }
+
+    @Test
+    fun theFullListCarriesADifferentTagFromAFilteredOne() {
+        // the picker scrolls to the top exactly when this tag changes, as it does on reopening
+        val providers = listOf(clock, widget("com.example.weather", "Forecast"))
+        val filtered = pickerContent(providers, emptyList(), query = "", packageFilter = "com.example.weather")
+        val full = pickerContent(providers, emptyList(), query = "", packageFilter = null)
+        val reinstalled = pickerContent(providers + widget("com.example.notes", "Note"), emptyList(), query = "", packageFilter = null)
+
+        assertTrue(filtered.packageFilter to filtered.query != full.packageFilter to full.query)
+        assertEquals(full.packageFilter to full.query, reinstalled.packageFilter to reinstalled.query)
+    }
 }

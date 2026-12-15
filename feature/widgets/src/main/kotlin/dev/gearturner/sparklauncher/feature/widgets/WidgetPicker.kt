@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -69,7 +70,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -120,10 +123,16 @@ fun WidgetPicker(
     // the sheet slides up from the bottom on open and back down on close. tweens rather than springs,
     // since a spring overshoots its target and lifts the sheet back into view as it closes
     val progress = remember { Animatable(0f) }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(controller.isOpen) {
         if (controller.isOpen) {
             progress.animateTo(1f, tween(OPEN_DURATION_MS, easing = OpenEasing))
         } else {
+            // every way out closes the picker first, including lifting a widget onto home, so the
+            // search keyboard goes with it instead of covering the grid the widget is dropped on
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
             progress.animateTo(0f, tween(CLOSE_DURATION_MS, easing = CloseEasing))
         }
     }
@@ -132,8 +141,15 @@ fun WidgetPicker(
     // a widget being dragged out still belongs to its card, so the picker stays composed but hidden;
     // otherwise it stays composed only until its closing slide has finished
     if (!controller.isOpen && !draggingFromPicker && progress.value == 0f) return
-    val groups by viewModel.groups.collectAsStateWithLifecycle()
-    val creators by viewModel.creators.collectAsStateWithLifecycle()
+    val content by viewModel.content.collectAsStateWithLifecycle()
+    val groups = content.groups
+    val creators = content.creators
+    val listState = rememberLazyListState()
+    // a lazy list keeps its first visible item in view when the items change, so the leftover
+    // results shown for a moment on reopening would leave it partway down the full list. new
+    // results for a different filter or search start from the top instead; an app installed while
+    // browsing changes neither, so it leaves the scroll alone
+    LaunchedEffect(content.packageFilter, content.query) { listState.requestScrollToItem(0) }
     val search = rememberTextFieldState()
     LaunchedEffect(controller.packageFilter) { viewModel.setPackageFilter(controller.packageFilter) }
     LaunchedEffect(search) { snapshotFlow { search.text.toString() }.collect(viewModel::setQuery) }
@@ -208,6 +224,7 @@ fun WidgetPicker(
             )
         }
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
