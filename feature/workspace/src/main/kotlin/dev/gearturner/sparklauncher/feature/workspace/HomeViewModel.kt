@@ -18,6 +18,7 @@ import dev.gearturner.sparklauncher.core.data.labelFor
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
+import dev.gearturner.sparklauncher.core.model.hiddenPackageOwners
 import dev.gearturner.sparklauncher.core.model.AppShortcut
 import dev.gearturner.sparklauncher.core.model.CellPlacement
 import dev.gearturner.sparklauncher.core.model.Container
@@ -199,7 +200,12 @@ class HomeViewModel @Inject constructor(
 
     /** app shortcuts and pinned shortcuts in separate groups, with the ones already on home marked */
     suspend fun swipeShortcuts(): ShortcutChoices =
-        splitShortcuts(shortcuts.allLaunchable(), shortcuts.pinned.value.values, workspace.placedShortcutKeys.first())
+        splitShortcuts(
+            shortcuts.allLaunchable(),
+            shortcuts.pinned.value.values,
+            workspace.placedShortcutKeys.first(),
+            latestOverrides.hiddenPackageOwners(),
+        )
 
     /** a null target clears the swipe; a refused change tells the user instead of looking saved */
     fun setSwipe(owner: AppKey, direction: SwipeDirection, target: SwipeTarget?) {
@@ -256,6 +262,14 @@ class HomeViewModel @Inject constructor(
 
     fun rename(itemId: Long, title: String?) {
         viewModelScope.launch { workspace.rename(itemId, title) }
+    }
+
+    /**
+     * an app icon's name is the app's own, so the drawer, search and widget picker follow it. a null
+     * title resets the app to its system name everywhere.
+     */
+    fun renameApp(cell: HomeCell, title: String?) {
+        viewModelScope.launch { overrides.setLabel(cell.app.key, title) }
     }
 
     /**
@@ -373,7 +387,11 @@ class HomeViewModel @Inject constructor(
         widgets.refresh()
     }
 
-    suspend fun iconPacks(): List<IconPackInfo> = iconPacks.installedPacks()
+    /** packs that are themselves hidden apps are left out, since the picker names each pack */
+    suspend fun iconPacks(): List<IconPackInfo> {
+        val hidden = latestOverrides.values.filter { it.hidden }.mapTo(HashSet()) { it.key.packageName }
+        return iconPacks.installedPacks().filterNot { it.packageName in hidden }
+    }
 
     suspend fun packIconNames(pack: String): List<String> = iconPacks.drawableNames(pack)
 
@@ -494,13 +512,17 @@ internal fun buildState(
 ): HomeUiState {
     val byKey: Map<AppKey, AppInfo> = installed.associateBy { it.key }
     fun WorkspaceItem.toCell(): HomeCell? {
-        val info = app?.let(byKey::get) ?: return null
-        val appLabel = appOverrides.labelFor(info.key, info.label)
+        val installedInfo = app?.let(byKey::get) ?: return null
+        val appLabel = appOverrides.labelFor(installedInfo.key, installedInfo.label)
+        // the cell carries the app under the name the user gave it, so menus and dialogs show that name
+        val info = installedInfo.copy(label = appLabel)
         return when (type) {
             ItemType.APP -> {
                 val override = appOverrides[info.key]
+                // the app's own name always wins, so a rename made anywhere reads the same here
                 HomeCell(
-                    id, info, customTitle ?: appLabel, placement, renamed = customTitle != null,
+                    id, info, appLabel, placement,
+                    renamed = override?.customLabel != null,
                     // a swipe target that is gone resolves to null, which hands the swipe back to home
                     swipeUp = resolveSwipe(override?.swipeUp, byKey, appOverrides, pinned),
                     swipeDown = resolveSwipe(override?.swipeDown, byKey, appOverrides, pinned),

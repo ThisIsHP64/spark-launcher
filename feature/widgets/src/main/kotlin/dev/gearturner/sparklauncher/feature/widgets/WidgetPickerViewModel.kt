@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gearturner.sparklauncher.core.apps.AppsRepository
+import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
+import dev.gearturner.sparklauncher.core.data.labelFor
+import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.AppOverride
 import java.text.Collator
 import java.util.Locale
 import javax.inject.Inject
@@ -41,6 +45,7 @@ data class PickerContent(
 class WidgetPickerViewModel @Inject constructor(
     widgets: WidgetRepository,
     apps: AppsRepository,
+    overrides: AppOverridesRepository,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -50,10 +55,14 @@ class WidgetPickerViewModel @Inject constructor(
     val content: StateFlow<PickerContent> = combine(
         widgets.providers,
         apps.apps,
+        overrides.overrides,
         query,
         packageFilter,
-    ) { providers, installed, q, filter ->
-        pickerContent(providers, installed.orEmpty().map { it.key to it.label }, q, filter)
+    ) { providers, installed, appOverrides, q, filter ->
+        val apps = installed.orEmpty()
+        // headers use the name the user gave the app, the same one the drawer and home show
+        val labels = apps.map { it.key to appOverrides.labelFor(it.key, it.label) }
+        pickerContent(providers, labels, q, filter, hiddenOwners(appOverrides), renamedOwners(apps, appOverrides))
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PickerContent())
 
@@ -66,18 +75,54 @@ class WidgetPickerViewModel @Inject constructor(
     }
 }
 
-/** builds both lists for one filter and search, tagged with them */
+/** the package and profile a widget belongs to, which is what hiding an app keys on here */
+internal typealias OwnerKey = Pair<String, Long>
+
+/**
+ * widgets belong to the package, not to one launcher activity, so hiding any activity of a package
+ * hides all of its widgets in that profile rather than leaking the app through the picker.
+ */
+internal fun hiddenOwners(overrides: Map<AppKey, AppOverride>): Set<OwnerKey> =
+    overrides.values.filter { it.hidden }.map { it.key.packageName to it.key.userSerial }.toSet()
+
+/** an app's system name and the name the user gave it */
+internal data class Rename(val from: String, val to: String)
+
+/** the renamed apps by package and profile, for widgets that carry the app's name as their own */
+internal fun renamedOwners(installed: List<AppInfo>, overrides: Map<AppKey, AppOverride>): Map<OwnerKey, Rename> =
+    installed.mapNotNull { app ->
+        overrides[app.key]?.customLabel?.let { (app.key.packageName to app.key.userSerial) to Rename(app.label, it) }
+    }.toMap()
+
+/**
+ * a widget with no name of its own is given its app's system name by android, so it would keep the
+ * old name after a rename. only a label that is exactly the app's system name is replaced, so a
+ * widget that names itself, such as a clock, keeps its own name.
+ */
+internal fun WidgetProvider.renamedBy(renames: Map<OwnerKey, Rename>): WidgetProvider {
+    val rename = renames[key.packageName to key.userSerial] ?: return this
+    return if (label == rename.from) copy(label = rename.to) else this
+}
+
+/** builds both lists for one filter and search, tagged with them, leaving out hidden apps */
 internal fun pickerContent(
     providers: List<WidgetProvider>,
     appLabels: List<Pair<AppKey, String>>,
     query: String,
     packageFilter: String?,
-): PickerContent = PickerContent(
-    packageFilter = packageFilter,
-    query = query,
-    creators = createEntries(providers, query, packageFilter),
-    groups = groupWidgets(providers, appLabels, query, packageFilter),
-)
+    hiddenOwners: Set<OwnerKey> = emptySet(),
+    renames: Map<OwnerKey, Rename> = emptyMap(),
+): PickerContent {
+    val visible = providers
+        .filterNot { (it.key.packageName to it.key.userSerial) in hiddenOwners }
+        .let { list -> if (renames.isEmpty()) list else list.map { it.renamedBy(renames) } }
+    return PickerContent(
+        packageFilter = packageFilter,
+        query = query,
+        creators = createEntries(visible, query, packageFilter),
+        groups = groupWidgets(visible, appLabels, query, packageFilter),
+    )
+}
 
 /** groups by app and profile, sorts apps and widgets by name, and filters by app or widget name */
 internal fun groupWidgets(

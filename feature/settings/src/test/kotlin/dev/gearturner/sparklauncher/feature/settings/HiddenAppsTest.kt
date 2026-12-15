@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.icons.IconPackInfo
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
@@ -62,5 +63,29 @@ class HiddenAppsTest {
         val banana = app("Banana")
         val result = hiddenAppsOf(listOf(banana, apple), mapOf(hidden(apple), hidden(banana)), collator)
         assertEquals(listOf("apple", "Banana"), result.map { it.label })
+    }
+
+    @Test
+    fun pickersShowAppsByTheNameGiven() {
+        val bank = app("Bank")
+        val camera = app("Camera")
+        val renamed = bank.key to AppOverride(bank.key, customLabel = "Wallet")
+        val result = pickableAppsOf(listOf(camera, bank), mapOf(renamed), collator)
+        assertEquals(listOf("Camera", "Wallet"), result.map { it.label })
+    }
+
+    @Test
+    fun theIconPreviewNeverUsesAHiddenApp() {
+        val apps = listOf("Alpha", "Bank", "Camera", "Dice").map(::app)
+        val result = previewAppsOf(apps, mapOf(hidden(apps[0])), collator, count = 2)
+        assertEquals(listOf(apps[1].key, apps[2].key), result)
+    }
+
+    @Test
+    fun iconPacksThatAreHiddenAppsAreLeftOut() {
+        val packs = listOf(IconPackInfo("com.example.Bank", "Bank Icons"), IconPackInfo("com.example.Zed", "Zed"))
+        val bank = app("Bank")
+        assertEquals(listOf(packs[1]), visiblePacksOf(packs, mapOf(hidden(bank))))
+        assertEquals(packs, visiblePacksOf(packs, emptyMap()))
     }
 }

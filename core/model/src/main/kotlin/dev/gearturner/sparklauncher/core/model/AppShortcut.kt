@@ -48,3 +48,10 @@ data class AppOverride(
         SwipeDirection.DOWN -> swipeDown
     }
 }
+
+/**
+ * the packages, by profile, that have a hidden launcher activity. shortcuts, widgets and pinned
+ * items belong to the package, so hiding any one activity keeps all of them out of sight too.
+ */
+fun Map<AppKey, AppOverride>.hiddenPackageOwners(): Set<Pair<String, Long>> =
+    values.filter { it.hidden }.mapTo(HashSet()) { it.key.packageName to it.key.userSerial }

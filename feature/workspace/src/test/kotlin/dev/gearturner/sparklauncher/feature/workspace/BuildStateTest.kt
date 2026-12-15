@@ -84,10 +84,15 @@ class BuildStateTest {
     }
 
     @Test
-    fun customTitleOverridesLabel() {
+    fun anAppIconShowsTheAppsNameNotATitleLeftOnTheTile() {
         val items = listOf(item(1, "a", Container.Desktop, CellPlacement(0, 0, 0), title = "Work"))
-        val state = buildState(items, listOf(info("a")), LauncherSettings())
-        assertEquals("Work", (state.pages.single().single() as HomeCell).title)
+        val plain = buildState(items, listOf(info("a")), LauncherSettings())
+        assertEquals("a", cellOf(plain).title)
+        assertEquals(false, cellOf(plain).renamed)
+
+        val overrides = mapOf(key("a") to AppOverride(key("a"), customLabel = "Chat"))
+        val renamed = buildState(items, listOf(info("a")), LauncherSettings(), appOverrides = overrides)
+        assertEquals("Chat", cellOf(renamed).title)
     }
 
     @Test
@@ -155,5 +160,23 @@ class BuildStateTest {
         val cell = cellOf(buildState(items, listOf(info("a")), LauncherSettings()))
         assertNull(cell.swipeUp)
         assertNull(cell.swipeDown)
+    }
+
+    @Test
+    fun anAppRenamedAnywhereShowsThatNameOnHomeAndInItsMenus() {
+        val items = listOf(item(1, "a", Container.Desktop, CellPlacement(0, 0, 0)))
+        val overrides = mapOf(key("a") to AppOverride(key("a"), customLabel = "Chat"))
+        val cell = cellOf(buildState(items, listOf(info("a")), LauncherSettings(), appOverrides = overrides))
+        assertEquals("Chat", cell.title)
+        assertEquals("Chat", cell.app.label)
+        assertEquals(true, cell.renamed)
+    }
+
+    @Test
+    fun anAppWithNoNameGivenIsNotMarkedRenamed() {
+        val items = listOf(item(1, "a", Container.Desktop, CellPlacement(0, 0, 0)))
+        val cell = cellOf(buildState(items, listOf(info("a")), LauncherSettings()))
+        assertEquals("a", cell.title)
+        assertEquals(false, cell.renamed)
     }
 }

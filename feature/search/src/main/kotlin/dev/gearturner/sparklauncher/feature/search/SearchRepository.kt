@@ -11,6 +11,7 @@ import dev.gearturner.sparklauncher.core.apps.LaunchResult
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
+import dev.gearturner.sparklauncher.core.data.labelFor
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
 import dev.gearturner.sparklauncher.core.model.AppShortcut
@@ -82,15 +83,18 @@ class SearchRepository @Inject constructor(
             // typing fast should not query contacts for every letter, but clearing must be instant
             query.distinctUntilChanged().debounce { if (it.isBlank()) 0L else DEBOUNCE_MS },
             settingsRepository.settings,
-            // hiding an app mid search must drop its shortcuts at once, not on the next keystroke
-            overrides.overrides.map { hiddenOwners(it) }.distinctUntilChanged(),
-        ) { q, s, hidden -> SearchInput(q, s, hidden) }
-            .mapLatest { search(it.query, it.settings, it.hiddenOwners) }
+            // hiding or renaming an app mid search must take effect at once, not on the next keystroke
+            overrides.overrides.map { OwnerNames(hiddenOwners(it), it) }.distinctUntilChanged(),
+        ) { q, s, names -> SearchInput(q, s, names) }
+            .mapLatest { search(it.query, it.settings, it.names) }
             .flowOn(Dispatchers.IO)
 
-    private class SearchInput(val query: String, val settings: LauncherSettings, val hiddenOwners: Set<OwnerKey>)
+    private class SearchInput(val query: String, val settings: LauncherSettings, val names: OwnerNames)
 
-    private suspend fun search(query: String, settings: LauncherSettings, hiddenOwners: Set<OwnerKey>): SearchResults {
+    /** what search needs from the overrides: who is hidden and what each app is called */
+    private data class OwnerNames(val hidden: Set<OwnerKey>, val overrides: Map<AppKey, AppOverride>)
+
+    private suspend fun search(query: String, settings: LauncherSettings, names: OwnerNames): SearchResults {
         if (query.isBlank()) {
             shortcutCache = null
             return SearchResults()
@@ -98,7 +102,7 @@ class SearchRepository @Inject constructor(
         return SearchResults(
             query = query,
             calculation = guarded("calculator") { Calculator.evaluate(query) },
-            shortcuts = if (settings.searchShortcuts) guarded("shortcuts") { searchShortcuts(query, hiddenOwners) }.orEmpty() else emptyList(),
+            shortcuts = if (settings.searchShortcuts) guarded("shortcuts") { searchShortcuts(query, names) }.orEmpty() else emptyList(),
             contacts = if (settings.searchContacts) guarded("contacts") { contacts.search(query) }.orEmpty() else emptyList(),
             settings = if (settings.searchSettings) {
                 guarded("settings") { SettingsSearch.search(SettingsSearch.resolve(context.resources), query) }.orEmpty()
@@ -108,13 +112,14 @@ class SearchRepository @Inject constructor(
         )
     }
 
-    private suspend fun searchShortcuts(query: String, hiddenOwners: Set<OwnerKey>): List<ShortcutHit> {
+    private suspend fun searchShortcuts(query: String, names: OwnerNames): List<ShortcutHit> {
         val all = shortcutCache ?: shortcuts.allLaunchable().also { shortcutCache = it }
         val installed = apps.apps.value.orEmpty()
         val owners = installed.associateBy { it.key.packageName to it.key.userSerial }
-        val hits = withoutHiddenOwners(all, hiddenOwners).map { shortcut ->
+        val hits = withoutHiddenOwners(all, names.hidden).map { shortcut ->
             val owner = owners[shortcut.key.packageName to shortcut.key.userSerial]
-            ShortcutHit(shortcut, owner?.key, owner?.label)
+            // the renamed name is the one the user knows, so it is both shown and searched
+            ShortcutHit(shortcut, owner?.key, owner?.let { names.overrides.labelFor(it.key, it.label) })
         }
         // the app name counts as a keyword, so searching "maps" offers that app's shortcuts too
         return rankMatches(

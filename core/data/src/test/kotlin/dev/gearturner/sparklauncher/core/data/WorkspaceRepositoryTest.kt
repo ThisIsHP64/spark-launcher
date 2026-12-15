@@ -120,10 +120,17 @@ class WorkspaceRepositoryTest {
 
     @Test
     fun renameTrimsAndBlankClears() = runTest {
-        val added = repository.addAppToDesktop(app("a"), 4, 5) as AddResult.Added
+        val added = repository.addShortcutToDesktop(ShortcutKey("com.example.a", "notes", 0), app("a"), "Memo", 4, 5) as AddResult.Added
         repository.rename(added.item.id, "  Notes ")
         assertEquals("Notes", repository.items.first().single().customTitle)
         repository.rename(added.item.id, " ")
+        assertEquals(null, repository.items.first().single().customTitle)
+    }
+
+    @Test
+    fun anAppIconNeverKeepsATitleOfItsOwn() = runTest {
+        val added = repository.addAppToDesktop(app("chat"), 4, 5) as AddResult.Added
+        repository.rename(added.item.id, "Chat")
         assertEquals(null, repository.items.first().single().customTitle)
     }
 
@@ -421,5 +428,48 @@ class WorkspaceRepositoryTest {
     fun droppingIntoAMissingFolderIsRefused() = runTest {
         val a = (repository.addAppToDesktop(app("a"), 4, 5) as AddResult.Added).item
         assertFalse(repository.dropIntoFolder(Dragged.Existing(a), 999, 0))
+    }
+
+    @Test
+    fun hidingAnAppClearsItsIconsShortcutsAndWidgetsFromEveryLayout() = runTest {
+        val chat = app("chat")
+        repository.addAppToDesktop(chat, 4, 5)
+        repository.addAppToDesktop(app("kept"), 4, 5)
+        repository.addShortcutToDesktop(ShortcutKey("com.example.chat", "new", 0), chat, "New chat", 4, 5)
+        repository.drop(Dragged.NewWidget(AppKey("com.example.chat", "com.example.chat.Widget", 0), 41, Span(4, 2)), DropTarget.Desktop(1, 0, 0), 4, 5, 4)
+        mode.value = LayoutId.DRAWER_LARGE
+        repository.addAppToDesktop(chat, 6, 5)
+
+        val removed = repository.removeHidden(setOf(chat))
+
+        // the large layout started as a copy of the compact one, so the icon, shortcut and widget go from both
+        assertEquals(6, removed.size)
+        assertTrue(removed.all { it.app?.packageName == "com.example.chat" })
+        assertEquals(listOf(app("kept")), repository.items.first().map { it.app })
+        mode.value = LayoutId.DRAWER
+        assertEquals(listOf(app("kept")), repository.items.first().map { it.app })
+        assertFalse(41 in repository.widgetIds())
+    }
+
+    @Test
+    fun hidingLeavesOtherProfilesAndOtherActivitiesOfThePackage() = runTest {
+        val main = app("chat")
+        val second = AppKey("com.example.chat", "com.example.chat.Second", 0)
+        val work = AppKey("com.example.chat", "com.example.chat.Main", 10)
+        repository.addAppToDesktop(main, 4, 5)
+        repository.addAppToDesktop(second, 4, 5)
+        repository.addAppToDesktop(work, 4, 5)
+
+        repository.removeHidden(setOf(main))
+
+        assertEquals(setOf(second, work), repository.items.first().mapNotNull { it.app }.toSet())
+    }
+
+    @Test
+    fun nothingHiddenChangesNothing() = runTest {
+        repository.addAppToDesktop(app("a"), 4, 5)
+        assertTrue(repository.removeHidden(emptySet()).isEmpty())
+        assertTrue(repository.removeHidden(setOf(app("other"))).isEmpty())
+        assertEquals(listOf(app("a")), repository.items.first().map { it.app })
     }
 }

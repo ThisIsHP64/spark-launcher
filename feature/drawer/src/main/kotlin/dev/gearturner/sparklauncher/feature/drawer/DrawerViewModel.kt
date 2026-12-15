@@ -16,6 +16,7 @@ import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
+import dev.gearturner.sparklauncher.core.model.hiddenPackageOwners
 import dev.gearturner.sparklauncher.core.model.AppShortcut
 import dev.gearturner.sparklauncher.core.icons.IconPackInfo
 import dev.gearturner.sparklauncher.core.icons.IconPackRepository
@@ -219,7 +220,12 @@ class DrawerViewModel @Inject constructor(
 
     /** app shortcuts and pinned shortcuts in separate groups, with the ones already on home marked */
     suspend fun swipeShortcuts(): ShortcutChoices =
-        splitShortcuts(shortcuts.allLaunchable(), shortcuts.pinned.value.values, workspace.placedShortcutKeys.first())
+        splitShortcuts(
+            shortcuts.allLaunchable(),
+            shortcuts.pinned.value.values,
+            workspace.placedShortcutKeys.first(),
+            latestOverrides.hiddenPackageOwners(),
+        )
 
     /** a null target clears the swipe; a refused change tells the user instead of looking saved */
     fun setSwipe(owner: AppKey, direction: SwipeDirection, target: SwipeTarget?) {
@@ -261,7 +267,11 @@ class DrawerViewModel @Inject constructor(
 
     fun canUninstall(app: AppInfo): Boolean = apps.canUninstall(app.key)
 
-    suspend fun iconPacks(): List<IconPackInfo> = iconPacks.installedPacks()
+    /** packs that are themselves hidden apps are left out, since the picker names each pack */
+    suspend fun iconPacks(): List<IconPackInfo> {
+        val hidden = latestOverrides.values.filter { it.hidden }.mapTo(HashSet()) { it.key.packageName }
+        return iconPacks.installedPacks().filterNot { it.packageName in hidden }
+    }
 
     /** change icon is offered only when it can lead somewhere: a pack to pick from, or an icon to reset */
     fun canChangeIcon(entry: DrawerEntry): Boolean = iconPacks.packs.value.isNotEmpty() || entry.customIcon

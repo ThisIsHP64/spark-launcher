@@ -146,8 +146,11 @@ class SettingsViewModel @Inject constructor(
 
     private val _packs = MutableStateFlow<List<IconPackInfo>?>(null)
 
-    /** null while the installed packs are being listed */
-    val packs: StateFlow<List<IconPackInfo>?> = _packs
+    /** null while the installed packs are being listed; a pack that is a hidden app is left out */
+    val packs: StateFlow<List<IconPackInfo>?> = combine(_packs, overrides.overrides) { list, appOverrides ->
+        list?.let { visiblePacksOf(it, appOverrides) }
+    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         viewModelScope.launch { _packs.value = iconPacks.installedPacks() }
@@ -156,14 +159,10 @@ class SettingsViewModel @Inject constructor(
     val settings: StateFlow<LauncherSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** a few real apps, so icon settings preview on icons the user knows */
-    val previewApps: StateFlow<List<AppKey>> = apps.apps.filterNotNull()
-        .map { list ->
-            val collator = Collator.getInstance()
-            list.filterNot { it.isManagedProfile }.sortedWith { a, b -> collator.compare(a.label, b.label) }
-                .take(PREVIEW_COUNT)
-                .map { it.key }
-        }
+    /** a few real apps, so icon settings preview on icons the user knows; this page has no lock, so never hidden ones */
+    val previewApps: StateFlow<List<AppKey>> = combine(apps.apps.filterNotNull(), overrides.overrides) { list, appOverrides ->
+        previewAppsOf(list, appOverrides, Collator.getInstance(), PREVIEW_COUNT)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _previewSeed = MutableStateFlow<Int?>(null)
@@ -213,10 +212,27 @@ class SettingsViewModel @Inject constructor(
     }
 }
 
-/** the apps a settings picker may offer: hidden apps stay secret outside the locked hidden apps page */
+/**
+ * the apps a settings picker may offer, under the names the user gave them: hidden apps stay secret
+ * outside the locked hidden apps page
+ */
 internal fun pickableAppsOf(installed: List<AppInfo>, overrides: Map<AppKey, AppOverride>, collator: Collator): List<AppInfo> =
     installed.filterNot { overrides[it.key]?.hidden == true }
+        .map { app -> overrides[app.key]?.customLabel?.let { app.copy(label = it) } ?: app }
         .sortedWith { a, b -> collator.compare(a.label, b.label) }
+
+/** the first personal apps by the names the user gave them, leaving hidden apps out */
+internal fun previewAppsOf(installed: List<AppInfo>, overrides: Map<AppKey, AppOverride>, collator: Collator, count: Int): List<AppKey> =
+    pickableAppsOf(installed.filterNot { it.isManagedProfile }, overrides, collator).take(count).map { it.key }
+
+/**
+ * icon packs are listed by app name, so a pack the user hid as an app is left out. a pack hidden in
+ * any profile counts, since packs are read from the main profile only.
+ */
+internal fun visiblePacksOf(packs: List<IconPackInfo>, overrides: Map<AppKey, AppOverride>): List<IconPackInfo> {
+    val hidden = overrides.values.filter { it.hidden }.mapTo(HashSet()) { it.key.packageName }
+    return if (hidden.isEmpty()) packs else packs.filterNot { it.packageName in hidden }
+}
 
 /** an app hidden from the drawer, as the hidden apps list shows it */
 data class HiddenApp(val key: AppKey, val label: String)

@@ -18,13 +18,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
  * keeps layouts consistent with the apps actually installed. uninstalled apps leave every layout;
  * apps that are only unavailable, such as on removed storage or in a paused work profile, keep
- * their spots because they come back. in home only mode, every visible app is kept on home.
+ * their spots because they come back. hidden apps leave every layout, along with their pinned
+ * shortcuts and widgets. in home only mode, every visible app is kept on home.
  */
 @Singleton
 class WorkspaceJanitor @Inject constructor(
@@ -44,6 +47,13 @@ class WorkspaceJanitor @Inject constructor(
             apps.packageRemovals.collect { (packageName, serial) ->
                 shortcutPlacement.releasePins(workspace.removePackage(packageName, serial))
             }
+        }
+        scope.launch {
+            // runs at start too, so apps hidden before this existed are cleared from home as well
+            overrides.overrides
+                .map { all -> all.filterValues { it.hidden }.keys }
+                .distinctUntilChanged()
+                .collect { hidden -> shortcutPlacement.releasePins(workspace.removeHidden(hidden)) }
         }
         scope.launch {
             // only the layout on screen is synced; the other class's catches up when it is shown, because

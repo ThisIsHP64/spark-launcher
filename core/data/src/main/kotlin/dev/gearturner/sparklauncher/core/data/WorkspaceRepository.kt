@@ -133,6 +133,23 @@ class WorkspaceRepository @Inject constructor(
         }
     }
 
+    /**
+     * takes hidden apps off every mode's layout, so nothing on home shows an app the user hid. an app
+     * icon goes when its own activity is hidden; pinned shortcuts and widgets belong to the package,
+     * so they go when any of its activities in that profile is hidden. returns what was removed, so
+     * the caller can release shortcut pins and widget ids.
+     */
+    suspend fun removeHidden(hidden: Set<AppKey>): List<WorkspaceItem> = placementLock.withLock {
+        if (hidden.isEmpty()) return@withLock emptyList()
+        database.withTransaction {
+            LayoutId.entries.flatMap { layout ->
+                val before = loadAll(layout)
+                if (before.none { it.isOfHiddenApp(hidden) }) return@flatMap emptyList()
+                writeDiff(before, normalizeLayout(before.filterNot { it.isOfHiddenApp(hidden) }), layout)
+            }
+        }
+    }
+
     /** removes a shortcut from every mode's layout; a folder left empty collapses like after any removal */
     suspend fun removeShortcut(key: ShortcutKey): List<WorkspaceItem> = placementLock.withLock {
         database.withTransaction {
@@ -335,10 +352,15 @@ class WorkspaceRepository @Inject constructor(
         return removed
     }
 
-    /** a blank title clears the rename so the app's name shows again */
+    /**
+     * names a folder or pinned shortcut; a blank title clears the rename so its own name shows again.
+     * an app icon never keeps a title of its own, since an app's name lives on the app and must read
+     * the same on home, in the drawer, search and every picker, so an app row always stores none.
+     */
     suspend fun rename(itemId: Long, title: String?) = placementLock.withLock {
         val row = dao.getById(itemId) ?: return@withLock
-        dao.update(row.copy(customTitle = title?.trim()?.take(MAX_TITLE_LENGTH)?.ifEmpty { null }))
+        val stored = if (row.type == ItemType.APP.name) null else title?.trim()?.take(MAX_TITLE_LENGTH)?.ifEmpty { null }
+        if (stored != row.customTitle) dao.update(row.copy(customTitle = stored))
     }
 
     /** the label is stored as the title so the shortcut stays readable while its app is unavailable */
@@ -371,5 +393,15 @@ class WorkspaceRepository @Inject constructor(
 
     companion object {
         const val MAX_TITLE_LENGTH = 48
+    }
+}
+
+/** see [WorkspaceRepository.removeHidden] for which items of a hidden app count */
+internal fun WorkspaceItem.isOfHiddenApp(hidden: Set<AppKey>): Boolean {
+    val owner = app ?: return false
+    return when (type) {
+        ItemType.APP -> owner in hidden
+        ItemType.SHORTCUT, ItemType.WIDGET -> hidden.any { it.packageName == owner.packageName && it.userSerial == owner.userSerial }
+        ItemType.FOLDER -> false
     }
 }

@@ -119,3 +119,12 @@ class AppOverridesRepository @Inject constructor(
 
 /** applies a label override to a display name, used by every surface that shows app names */
 fun Map<AppKey, AppOverride>.labelFor(key: AppKey, fallback: String): String = this[key]?.customLabel ?: fallback
+
+/**
+ * the name the user gave an app, looked up by package and profile for things that belong to the
+ * package rather than one launcher activity, such as widgets, shortcuts and pin requests. null when
+ * none of the package's activities in that profile is renamed.
+ */
+fun Map<AppKey, AppOverride>.packageLabel(packageName: String, userSerial: Long): String? =
+    values.firstOrNull { it.key.packageName == packageName && it.key.userSerial == userSerial && it.customLabel != null }
+        ?.customLabel

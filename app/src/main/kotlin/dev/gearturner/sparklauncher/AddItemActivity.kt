@@ -55,12 +55,15 @@ import dev.gearturner.sparklauncher.core.apps.AppsRepository
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.icons.IconRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
+import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
+import dev.gearturner.sparklauncher.core.data.packageLabel
 import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
 import dev.gearturner.sparklauncher.core.data.ShortcutPlacement
 import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppInfo
+import dev.gearturner.sparklauncher.core.model.AppOverride
 import dev.gearturner.sparklauncher.core.model.AppShortcut
 import dev.gearturner.sparklauncher.core.model.DropPlan
 import dev.gearturner.sparklauncher.core.model.DropTarget
@@ -84,7 +87,9 @@ import dev.gearturner.sparklauncher.feature.widgets.WidgetPreview
 import dev.gearturner.sparklauncher.feature.widgets.WidgetProvider
 import dev.gearturner.sparklauncher.feature.widgets.WidgetRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -116,6 +121,11 @@ class AddItemActivity : ComponentActivity() {
 
     @Inject lateinit var iconRepository: IconRepository
 
+    @Inject lateinit var overrides: AppOverridesRepository
+
+    /** read once before the sheet shows, so the requesting app is named the way the user named it */
+    private var appOverrides: Map<AppKey, AppOverride> = emptyMap()
+
     private lateinit var widgetBinder: WidgetBindFlow
 
     /**
@@ -143,11 +153,23 @@ class AddItemActivity : ComponentActivity() {
             Log.w(TAG, "unreadable pin request", e)
             null
         }
-        when (request?.requestType) {
-            LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> request.shortcutInfo?.let { showShortcut(request, it) } ?: finish()
-            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET ->
-                request.getAppWidgetProviderInfo(this)?.let { showWidget(request, widgets.toProvider(it)) } ?: finish()
-            else -> finish()
+        if (request == null) return finish()
+        lifecycleScope.launch {
+            // a failed read only costs the custom name, so the sheet still opens under the system name
+            appOverrides = try {
+                overrides.overrides.first()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "could not read app names", e)
+                emptyMap()
+            }
+            when (request.requestType) {
+                LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> request.shortcutInfo?.let { showShortcut(request, it) } ?: finish()
+                LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET ->
+                    request.getAppWidgetProviderInfo(this@AddItemActivity)?.let { showWidget(request, widgets.toProvider(it)) } ?: finish()
+                else -> finish()
+            }
         }
     }
 
@@ -203,9 +225,13 @@ class AddItemActivity : ComponentActivity() {
     }
 
     private fun showWidget(request: LauncherApps.PinItemRequest, provider: WidgetProvider) {
+        val packageName = provider.info.provider.packageName
+        val source = sourceLabel(packageName, provider.info.profile)
+        // a widget with no name of its own carries the app's system name, so it follows a rename too
+        val label = if (source != null && provider.label == systemLabel(packageName, provider.info.profile)) source else provider.label
         showSheet(
-            label = provider.label,
-            sourceLabel = sourceLabel(provider.info.provider.packageName, provider.info.profile),
+            label = label,
+            sourceLabel = source,
             onAdd = { acceptWidget(request, provider) },
         ) {
             Box(
@@ -302,10 +328,14 @@ class AddItemActivity : ComponentActivity() {
     }
 
     /**
-     * the name of the app that made the request, read from the system's own record of its package.
-     * null when it cannot be read, so the sheet shows nothing rather than a guess.
+     * the name of the app that made the request: the name the user gave it when renamed, otherwise
+     * the system's own record of its package. null when neither can be read, so the sheet shows
+     * nothing rather than a guess.
      */
-    private fun sourceLabel(packageName: String, user: UserHandle): String? = try {
+    private fun sourceLabel(packageName: String, user: UserHandle): String? =
+        appOverrides.packageLabel(packageName, userManager.getSerialNumberForUser(user)) ?: systemLabel(packageName, user)
+
+    private fun systemLabel(packageName: String, user: UserHandle): String? = try {
         val info = launcherApps.getApplicationInfo(packageName, 0, user)
         packageManager.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }
     } catch (e: PackageManager.NameNotFoundException) {
@@ -351,7 +381,12 @@ class AddItemActivity : ComponentActivity() {
             val serial = pinned?.let { userManager.getSerialNumberForUser(it.userHandle) }
             if (pinned == null || serial == null) return@launch finishWith(R.string.add_shortcut_failed)
             val key = ShortcutKey(pinned.`package`, pinned.id, serial)
-            showSwipePicker(key, apps.awaitApps().sortedBy { it.label.lowercase() })
+            // hidden apps stay out of every picker, and the rest go by the names the user gave them
+            val pickable = apps.awaitApps()
+                .filterNot { appOverrides[it.key]?.hidden == true }
+                .map { app -> appOverrides[app.key]?.customLabel?.let { app.copy(label = it) } ?: app }
+                .sortedBy { it.label.lowercase() }
+            showSwipePicker(key, pickable)
         }
     }
 

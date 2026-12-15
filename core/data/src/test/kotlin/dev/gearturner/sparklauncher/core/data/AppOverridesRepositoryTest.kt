@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.gearturner.sparklauncher.core.data.db.AppOverrideEntity
 import dev.gearturner.sparklauncher.core.data.db.SparkDatabase
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.AppOverride
 import dev.gearturner.sparklauncher.core.model.CustomIcon
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
 import dev.gearturner.sparklauncher.core.model.SwipeDirection
@@ -173,5 +174,18 @@ class AppOverridesRepositoryTest {
         val stored = repository.overrides.first().getValue(key)
         assertNull(stored.swipeUp)
         assertNull(stored.swipeDown)
+    }
+
+    @Test
+    fun aPackageIsNamedByAnyRenamedActivityInTheSameProfile() {
+        val main = AppKey("com.chat", "com.chat.Main", 0)
+        val other = AppKey("com.chat", "com.chat.Other", 0)
+        val names = mapOf(
+            main to AppOverride(main, hidden = true),
+            other to AppOverride(other, customLabel = "Chat"),
+        )
+        assertEquals("Chat", names.packageLabel("com.chat", 0))
+        assertEquals(null, names.packageLabel("com.chat", 10))
+        assertEquals(null, names.packageLabel("com.bank", 0))
     }
 }

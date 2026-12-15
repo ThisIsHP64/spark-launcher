@@ -1,7 +1,9 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
+import dev.gearturner.sparklauncher.core.model.AppInfo
 import android.appwidget.AppWidgetProviderInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.AppOverride
 import dev.gearturner.sparklauncher.core.model.WidgetSizeSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -111,5 +113,97 @@ class WidgetPickerGroupingTest {
 
         assertTrue(filtered.packageFilter to filtered.query != full.packageFilter to full.query)
         assertEquals(full.packageFilter to full.query, reinstalled.packageFilter to reinstalled.query)
+    }
+
+    @Test
+    fun anyHiddenActivityHidesItsPackageInThatProfileOnly() {
+        val overrides = mapOf(
+            AppKey("com.example.clock", "com.example.clock.Main", 0) to
+                AppOverride(AppKey("com.example.clock", "com.example.clock.Main", 0), hidden = true),
+            AppKey("com.example.notes", "com.example.notes.Main", 0) to
+                AppOverride(AppKey("com.example.notes", "com.example.notes.Main", 0), customLabel = "Jot"),
+        )
+
+        assertEquals(setOf("com.example.clock" to 0L), hiddenOwners(overrides))
+    }
+
+    @Test
+    fun hiddenAppsLoseTheirWidgetsButOtherProfilesKeepThem() {
+        val workClock = widget("com.example.clock", "Clock", userSerial = 10)
+        val weather = widget("com.example.weather", "Forecast")
+
+        val content = pickerContent(
+            listOf(clock, workClock, weather),
+            emptyList(),
+            query = "",
+            packageFilter = null,
+            hiddenOwners = setOf("com.example.clock" to 0L),
+        )
+
+        assertEquals(setOf(workClock, weather), content.groups.flatMap { it.widgets }.toSet())
+    }
+
+    @Test
+    fun aHiddenAppLosesItsCreateEntry() {
+        val content = pickerContent(
+            listOf(clock, creator),
+            emptyList(),
+            query = "",
+            packageFilter = null,
+            hiddenOwners = setOf(GEMINI_WIDGET_PACKAGE to 0L),
+        )
+
+        assertTrue(content.creators.isEmpty())
+        assertEquals(listOf(listOf(clock)), content.groups.map { it.widgets })
+    }
+
+    @Test
+    fun groupsAreHeadedAndSortedByTheNameGiven() {
+        val weather = widget("com.example.weather", "Forecast")
+        val labels = listOf(
+            AppKey("com.example.clock", "com.example.clock.Main", 0) to "Zulu Time",
+            AppKey("com.example.weather", "com.example.weather.Main", 0) to "Weather",
+        )
+
+        val groups = pickerContent(listOf(clock, weather), labels, query = "zulu", packageFilter = null).groups
+        assertEquals(listOf("Zulu Time"), groups.map { it.appLabel })
+
+        val all = pickerContent(listOf(clock, weather), labels, query = "", packageFilter = null).groups
+        assertEquals(listOf("Weather", "Zulu Time"), all.map { it.appLabel })
+    }
+
+    @Test
+    fun widgetsNamedAfterARenamedAppTakeTheNewName() {
+        val unnamed = widget("com.openai.chatgpt", "ChatGPT")
+        val named = widget("com.openai.chatgpt", "Voice")
+        val renames = mapOf(("com.openai.chatgpt" to 0L) to Rename("ChatGPT", "Chat"))
+
+        val content = pickerContent(listOf(unnamed, named, clock), emptyList(), query = "", packageFilter = null, renames = renames)
+
+        val labels = content.groups.flatMap { it.widgets }.map { it.label }.toSet()
+        assertEquals(setOf("Chat", "Voice", "Clock"), labels)
+    }
+
+    @Test
+    fun aRenamedWidgetIsFoundByItsNewName() {
+        val unnamed = widget("com.openai.chatgpt", "ChatGPT")
+        val renames = mapOf(("com.openai.chatgpt" to 0L) to Rename("ChatGPT", "Chat"))
+
+        val found = pickerContent(listOf(unnamed, clock), emptyList(), query = "chat", packageFilter = null, renames = renames)
+        assertEquals(listOf("Chat"), found.groups.flatMap { it.widgets }.map { it.label })
+        val missed = pickerContent(listOf(unnamed, clock), emptyList(), query = "gpt", packageFilter = null, renames = renames)
+        assertTrue(missed.groups.isEmpty())
+    }
+
+    @Test
+    fun onlyRenamedAppsInTheSameProfileAreCounted() {
+        val personal = AppInfo(AppKey("com.openai.chatgpt", "Main", 0), "ChatGPT", isManagedProfile = false, firstInstallTime = 0)
+        val work = AppInfo(AppKey("com.openai.chatgpt", "Main", 10), "ChatGPT", isManagedProfile = true, firstInstallTime = 0)
+        val overrides = mapOf(personal.key to AppOverride(personal.key, customLabel = "Chat"))
+
+        assertEquals(
+            mapOf(("com.openai.chatgpt" to 0L) to Rename("ChatGPT", "Chat")),
+            renamedOwners(listOf(personal, work), overrides),
+        )
     }
 }

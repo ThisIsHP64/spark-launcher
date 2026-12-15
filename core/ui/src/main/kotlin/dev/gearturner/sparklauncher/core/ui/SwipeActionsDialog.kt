@@ -27,7 +27,9 @@ class SwipeChoice(val target: SwipeTarget, val label: String)
 
 /**
  * a stored target as the user should see it, or null when its app or shortcut is gone, which hands
- * the swipe back to its default meaning instead of leaving one that fails. [pinned] is null when the
+ * the swipe back to its default meaning instead of leaving one that fails. a target whose app is
+ * hidden counts as gone while it stays hidden, so no menu, dialog or spoken label names it; the
+ * stored choice is kept and comes back when the app is shown again. [pinned] is null when the
  * system's shortcut list is unknown, and a stored shortcut is then trusted as is.
  */
 fun resolveSwipe(
@@ -37,10 +39,15 @@ fun resolveSwipe(
     pinned: Map<ShortcutKey, AppShortcut>?,
 ): SwipeChoice? = when (target) {
     null -> null
-    is SwipeTarget.App -> apps[target.key]?.let { SwipeChoice(target, overrides[it.key]?.customLabel ?: it.label) }
+    is SwipeTarget.App -> apps[target.key]
+        ?.takeUnless { overrides[it.key]?.hidden == true }
+        ?.let { SwipeChoice(target, overrides[it.key]?.customLabel ?: it.label) }
     is SwipeTarget.Shortcut -> {
+        val ownerHidden = overrides.values.any {
+            it.hidden && it.key.packageName == target.key.packageName && it.key.userSerial == target.key.userSerial
+        }
         val live = pinned?.get(target.key)
-        if (pinned != null && live == null) null else SwipeChoice(target, live?.shortLabel ?: target.key.shortcutId)
+        if (ownerHidden || (pinned != null && live == null)) null else SwipeChoice(target, live?.shortLabel ?: target.key.shortcutId)
     }
 }
 
@@ -59,13 +66,20 @@ class ShortcutChoices(
 
 /**
  * sorts every launchable shortcut into the two groups. a shortcut spark has pinned is listed once, as
- * pinned, and pinned ones the system could not label or that are disabled are left out.
+ * pinned, and pinned ones the system could not label or that are disabled are left out. shortcuts of
+ * [hiddenOwners], packages by profile, are left out of both so the picker never shows a hidden app.
  */
-fun splitShortcuts(all: List<AppShortcut>, pinned: Collection<AppShortcut>, placed: Set<ShortcutKey>): ShortcutChoices {
+fun splitShortcuts(
+    all: List<AppShortcut>,
+    pinned: Collection<AppShortcut>,
+    placed: Set<ShortcutKey>,
+    hiddenOwners: Set<Pair<String, Long>> = emptySet(),
+): ShortcutChoices {
     val pinnedKeys = pinned.mapTo(HashSet()) { it.key }
+    fun AppShortcut.visible() = (key.packageName to key.userSerial) !in hiddenOwners
     return ShortcutChoices(
-        appShortcuts = all.filter { it.key !in pinnedKeys },
-        pinned = pinned.filter { it.isEnabled && it.hasLabel },
+        appShortcuts = all.filter { it.key !in pinnedKeys && it.visible() },
+        pinned = pinned.filter { it.isEnabled && it.hasLabel && it.visible() },
         placed = placed,
     )
 }

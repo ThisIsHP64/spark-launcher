@@ -329,7 +329,8 @@ internal fun HomeItem(
             canReset = cell.renamed,
             onConfirm = { title ->
                 renaming = false
-                viewModel.rename(cell.itemId, title)
+                // a pinned shortcut is named on its own tile; an app is renamed everywhere it shows
+                if (cell.shortcut == null) viewModel.renameApp(cell, title) else viewModel.rename(cell.itemId, title)
             },
             onDismiss = { renaming = false },
         )
