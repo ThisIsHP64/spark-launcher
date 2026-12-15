@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.gearturner.sparklauncher.core.model.WIDGET_INSET_DP
 import dev.gearturner.sparklauncher.core.model.WidgetOptions
 import dev.gearturner.sparklauncher.core.ui.IconDragHandler
 import dev.gearturner.sparklauncher.core.ui.widgetGestures
@@ -72,7 +73,7 @@ class WidgetViews(private val context: Context, private val hostManager: WidgetH
 val LocalWidgetViews = staticCompositionLocalOf<WidgetViews?> { null }
 
 /** the standard inset nova and the pixel launcher leave around widgets when padding is on */
-private val WidgetInset = 8.dp
+private val WidgetInset = WIDGET_INSET_DP.dp
 
 @Composable
 fun HostedWidget(

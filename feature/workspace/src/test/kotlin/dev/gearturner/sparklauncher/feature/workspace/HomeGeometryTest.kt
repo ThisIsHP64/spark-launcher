@@ -75,4 +75,21 @@ class HomeGeometryTest {
     fun placementsAreDrawnInHalfCells() {
         assertEquals(Rect(50f, 100f, 150f, 200f), geometry(true).rectOf(CellPlacement(0, 1, 2, 2, 2)))
     }
+
+    @Test
+    fun dropTileHitAreaReachesTheTopOfTheScreenAndHalfTheGap() {
+        val hit = dropTargetHitRect(Rect(40f, 120f, 200f, 184f), halfGapPx = 10f, bottomSlopPx = 80f)
+        assertEquals(Rect(30f, 0f, 210f, 264f), hit)
+    }
+
+    @Test
+    fun aWidgetOverTheRemoveTileResolvesToRemoveNotACell() {
+        val g = geometry(subgrid = false).apply {
+            // the bar sits above the grid here so the two never share a pixel
+            pagerBounds = Rect(0f, 300f, 400f, 800f)
+            removeBounds = dropTargetHitRect(Rect(16f, 100f, 196f, 164f), 10f, 80f)
+        }
+        val finger = Offset(100f, 20f)
+        assertEquals(DropZone.Remove, g.resolve(finger, finger - Offset(150f, 50f), page = 0, payload = widget(8, 4)))
+    }
 }

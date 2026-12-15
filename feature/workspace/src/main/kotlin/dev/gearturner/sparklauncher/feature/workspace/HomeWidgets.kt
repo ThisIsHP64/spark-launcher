@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.model.CellPlacement
 import dev.gearturner.sparklauncher.core.model.Span
+import dev.gearturner.sparklauncher.core.model.WIDGET_INSET_DP
 import dev.gearturner.sparklauncher.core.model.WidgetOptions
 import dev.gearturner.sparklauncher.core.model.resizeLimits
 import dev.gearturner.sparklauncher.core.ui.DragOrigin
@@ -186,8 +187,10 @@ internal fun ResizeFrame(
     val step = geometry.snapStep()
     val gridColumns = geometry.columns * SUBGRID
     val gridRows = geometry.rows * SUBGRID
-    val (min, max) = remember(widget.provider, widget.options.ignoreSizeLimits, widget.placement, cellWidth, cellHeight, step) {
+    val (min, max) = remember(widget.provider, widget.options, widget.placement, cellWidth, cellHeight, step) {
         val spec = widget.provider?.sizeSpec
+        // with padding off the widget fills its cells, so it needs no extra room for the inset
+        val insetDp = if (widget.options.padding) WIDGET_INSET_DP else 0f
         val current = Span(widget.placement.spanX, widget.placement.spanY)
         when {
             spec == null -> Span(step, step) to Span(gridColumns, gridRows)
@@ -201,6 +204,7 @@ internal fun ResizeFrame(
                     columns = gridColumns,
                     rows = gridRows,
                     freeResize = widget.options.ignoreSizeLimits,
+                    insetDp = insetDp,
                 )
             }
             else -> with(density) {
@@ -212,6 +216,7 @@ internal fun ResizeFrame(
                     columns = geometry.columns,
                     rows = geometry.rows,
                     freeResize = widget.options.ignoreSizeLimits,
+                    insetDp = insetDp,
                 )
                 // a widget sized in half cells earlier keeps that size as a valid choice
                 Span(minOf(cellMin.x * SUBGRID, current.x), minOf(cellMin.y * SUBGRID, current.y)) to

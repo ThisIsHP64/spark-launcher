@@ -49,9 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -206,12 +203,9 @@ fun HomeScreen(
     }
     // while an open folder owns the drag its own edges flip its pages, so home must stay put underneath
     EdgePageFlip(dragController, geometry, pagerState, suspended = { openFolder != null && !folderDrag.leftPanel })
-    val backdrop = rememberGraphicsLayer()
-    // the drop bar outlives the drag by its fade out, so it keeps the payload it was built for, and
-    // home keeps recording its blurred backdrop until the bar has gone
+    // the drop bar outlives the drag by its exit animation, so it keeps the payload it was built for
     var barSession by remember { mutableStateOf<DragSession?>(null) }
     if (session != null && barSession?.payload != session.payload) barSession = session
-    val recordBackdrop = barSession != null
 
     val hovered by remember(dragController) {
         derivedStateOf {
@@ -239,6 +233,13 @@ fun HomeScreen(
             val draggedId = (active.payload as? DragPayload.Existing)?.itemId
             tile.takeIf { (it is FolderTile || it is HomeCell) && it.itemId != draggedId }
         }
+    }
+    // the lifted copy shrinks over the remove and uninstall tiles so it never hides the one it is on.
+    // only a live drag updates it; once released the controller keeps it until the drop settles
+    LaunchedEffect(dragController) {
+        val controller = dragController ?: return@LaunchedEffect
+        snapshotFlow { controller.session?.let { hovered == DropZone.Remove || hovered == DropZone.Uninstall } }
+            .collect { over -> if (over != null) controller.overDropTarget = over }
     }
     // holding an app over a folder opens it, so the app can be placed exactly where it should go
     LaunchedEffect(dragController) {
@@ -299,17 +300,6 @@ fun HomeScreen(
                     .semantics {
                         contentDescription = homeLabel
                         customActions = homeActions
-                    }
-                    // recorded so the drop bar can draw a blurred copy of what sits behind it; only a drag
-                    // shows the bar, so otherwise home draws straight through instead of re-recording
-                    // every page of it on each scroll frame
-                    .drawWithContent {
-                        if (recordBackdrop) {
-                            backdrop.record { this@drawWithContent.drawContent() }
-                            drawLayer(backdrop)
-                        } else {
-                            drawContent()
-                        }
                     }
                     .homeSwipes(
                         drawer = drawer,
@@ -408,7 +398,7 @@ fun HomeScreen(
         }
         if (session != null) DropHighlight(hovered, rootOrigin)
         barSession?.let { bar ->
-            DropBar(bar, visible = session != null, hovered, geometry, backdrop, onGone = { barSession = null })
+            DropBar(bar, visible = session != null, hovered, geometry, onGone = { barSession = null })
         }
         val resizing = resizingId?.let { id ->
             state.pages.getOrNull(pagerState.currentPage)?.firstOrNull { it.itemId == id } as? WidgetTile

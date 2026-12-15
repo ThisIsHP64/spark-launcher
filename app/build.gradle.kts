@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.gearturner.sparklauncher"
-        versionCode = 8
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.3.1"
     }
 
     signingConfigs {

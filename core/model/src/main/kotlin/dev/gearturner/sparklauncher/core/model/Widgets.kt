@@ -46,20 +46,47 @@ data class WidgetSizeSpec(
 
 data class Span(val x: Int, val y: Int)
 
+/** the inset left on each side of a widget when its padding option is on, in dp */
+const val WIDGET_INSET_DP = 8f
+
 /** how many cells a dp length needs; a sliver of tolerance stops 179.9dp in 90dp cells becoming 3 */
 private fun cellsFor(lengthDp: Float, cellDp: Float): Int =
     if (lengthDp <= 0f || cellDp <= 0f) 1 else ceil(lengthDp / cellDp - SPAN_TOLERANCE).toInt().coerceAtLeast(1)
 
+/**
+ * cells needed so the widget still gets its declared minimum after the inset on both sides is
+ * taken away, which is how launcher3 counts too. zero stays zero so an undeclared size is 1 cell.
+ */
+private fun cellsForContent(lengthDp: Float, cellDp: Float, insetDp: Float): Int =
+    cellsFor(if (lengthDp <= 0f) 0f else lengthDp + 2 * insetDp, cellDp)
+
+/**
+ * the row height a provider's minimum height is measured against. providers size for the roughly
+ * square cells of stock launchers, so a tall home cell must not let a two row widget fit in one.
+ */
+private fun referenceRowDp(cellWidthDp: Float, cellHeightDp: Float): Float =
+    if (cellWidthDp > 0f) minOf(cellWidthDp, cellHeightDp) else cellHeightDp
+
 /** the size a widget is placed at, preferring the provider's own target cells when it gives them */
-fun defaultSpan(spec: WidgetSizeSpec, cellWidthDp: Float, cellHeightDp: Float, columns: Int, rows: Int): Span {
-    val x = if (spec.targetCellWidth > 0) spec.targetCellWidth else cellsFor(spec.minWidthDp, cellWidthDp)
-    val y = if (spec.targetCellHeight > 0) spec.targetCellHeight else cellsFor(spec.minHeightDp, cellHeightDp)
+fun defaultSpan(
+    spec: WidgetSizeSpec,
+    cellWidthDp: Float,
+    cellHeightDp: Float,
+    columns: Int,
+    rows: Int,
+    insetDp: Float = WIDGET_INSET_DP,
+): Span {
+    val rowDp = referenceRowDp(cellWidthDp, cellHeightDp)
+    val x = if (spec.targetCellWidth > 0) spec.targetCellWidth else cellsForContent(spec.minWidthDp, cellWidthDp, insetDp)
+    val y = if (spec.targetCellHeight > 0) spec.targetCellHeight else cellsForContent(spec.minHeightDp, rowDp, insetDp)
     return Span(x.coerceIn(1, columns), y.coerceIn(1, rows))
 }
 
 /**
  * the allowed resize range. with [freeResize] the user may shrink below what the provider asks
- * for and grow past its maximum, which is nova's "resize any widget" behavior.
+ * for and grow past its maximum, which is nova's "resize any widget" behavior. minimums use the
+ * same inset and row rules as [defaultSpan]; a widget already smaller than that keeps its size as
+ * a valid choice, so turning a limit back on never forces it to jump.
  */
 fun resizeLimits(
     spec: WidgetSizeSpec,
@@ -69,10 +96,20 @@ fun resizeLimits(
     columns: Int,
     rows: Int,
     freeResize: Boolean,
+    insetDp: Float = WIDGET_INSET_DP,
 ): Pair<Span, Span> {
     if (freeResize) return Span(1, 1) to Span(columns, rows)
-    val minX = if (!spec.resizableHorizontally) current.x else cellsFor(spec.minResizeWidthDp.takeIf { it > 0f } ?: spec.minWidthDp, cellWidthDp)
-    val minY = if (!spec.resizableVertically) current.y else cellsFor(spec.minResizeHeightDp.takeIf { it > 0f } ?: spec.minHeightDp, cellHeightDp)
+    val rowDp = referenceRowDp(cellWidthDp, cellHeightDp)
+    val minX = if (!spec.resizableHorizontally) {
+        current.x
+    } else {
+        minOf(cellsForContent(spec.minResizeWidthDp.takeIf { it > 0f } ?: spec.minWidthDp, cellWidthDp, insetDp), current.x)
+    }
+    val minY = if (!spec.resizableVertically) {
+        current.y
+    } else {
+        minOf(cellsForContent(spec.minResizeHeightDp.takeIf { it > 0f } ?: spec.minHeightDp, rowDp, insetDp), current.y)
+    }
     val maxX = when {
         !spec.resizableHorizontally -> current.x
         spec.maxResizeWidthDp > 0f -> cellsFor(spec.maxResizeWidthDp, cellWidthDp)

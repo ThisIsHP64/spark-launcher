@@ -49,16 +49,21 @@ import dev.gearturner.sparklauncher.feature.widgets.WidgetHostManager
 import dev.gearturner.sparklauncher.feature.widgets.WidgetProvider
 import dev.gearturner.sparklauncher.feature.widgets.WidgetRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** anything that occupies cells on a home page or a dock slot */
 sealed interface HomeTile {
@@ -230,8 +235,12 @@ class HomeViewModel @Inject constructor(
     /** places a dragged app inside an open folder; a refused drop is reported like any other */
     fun dropIntoFolder(dragged: Dragged, folderId: Long, rank: Int, onSettled: () -> Unit) {
         viewModelScope.launch {
-            if (workspace.dropIntoFolder(dragged, folderId, rank)) clearHomeRemoved(dragged) else events.send(HomeEvent.DropRefused)
-            onSettled()
+            try {
+                val placed = writeThenAwaitLayout { workspace.dropIntoFolder(dragged, folderId, rank) }
+                if (placed) clearHomeRemoved(dragged) else events.send(HomeEvent.DropRefused)
+            } finally {
+                onSettled()
+            }
         }
     }
 
@@ -286,20 +295,41 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * writes a drop. [onSettled] runs once the layout is saved or the drop refused, which is when
-     * the dragged icon's original spot can show again without flashing the old position.
+     * writes a drop. [onSettled] runs once home shows the new layout or the drop is refused, which
+     * is when the dragged icon's original spot can show again without flashing the old position.
      */
     fun drop(dragged: Dragged, target: DropTarget, onSettled: () -> Unit) {
         viewModelScope.launch {
             try {
                 val grid = currentGrid()
-                val plan = workspace.drop(dragged, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
+                val plan = writeThenAwaitLayout(changed = { it != DropPlan.Reject && it != DropPlan.NoChange }) {
+                    workspace.drop(dragged, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
+                }
                 if (plan == DropPlan.Reject) events.send(HomeEvent.DropRefused) else clearHomeRemoved(dragged)
             } finally {
                 onSettled()
             }
         }
     }
+
+    /**
+     * runs [write], then, when [changed] says it moved something, waits for home to publish the
+     * layout it produced. the database reports a write a few frames before that layout reaches the
+     * screen, so settling any sooner briefly reveals the dragged item at its old spot. the wait is
+     * capped so a slow or skipped update can never leave the item hidden.
+     */
+    private suspend fun <T> writeThenAwaitLayout(changed: (T) -> Boolean = { it == true }, write: suspend () -> T): T =
+        coroutineScope {
+            // subscribed before the write, so an update that lands while it runs is still caught
+            val nextLayout = async(start = CoroutineStart.UNDISPATCHED) { state.drop(1).first() }
+            try {
+                val result = write()
+                if (changed(result)) withTimeoutOrNull(SETTLE_TIMEOUT_MS) { nextLayout.await() }
+                result
+            } finally {
+                nextLayout.cancel()
+            }
+        }
 
     /** looks the dragged item up by id; the repository re-reads it inside the transaction anyway */
     fun existing(itemId: Long): WorkspaceItem? = latestItems.firstOrNull { it.id == itemId }
@@ -439,6 +469,9 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+
+        /** the longest a drop waits for home to show its new layout; the lifted copy covers this wait */
+        const val SETTLE_TIMEOUT_MS = 350L
 
         // a placeholder for checking whether a spot fits before any id is allocated
         const val NO_WIDGET_ID = 0

@@ -1,26 +1,9 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Column
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,21 +22,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.model.CellPlacement
@@ -213,123 +204,134 @@ internal fun DragPayload.canUninstall(): Boolean = when (this) {
 }
 
 /**
- * the remove and uninstall targets while something is being dragged: two large circles over a blurred
- * copy of the home content behind them. the wallpaper is drawn by the system outside the app, so a light
- * dim covers it instead, and the blur fades out toward the bottom so it has no hard edge.
- * [backdrop] must hold the home content recorded at the same origin as this bar.
+ * the remove and uninstall targets while something is being dragged, drawn as quick settings style
+ * tiles: tonal pills that morph to a squarer, error colored shape when the finger is over them. they
+ * slide in from the top and back out, and the caller keeps the bar composed until [onGone] reports
+ * the exit has finished.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DropBar(
     session: DragSession,
     visible: Boolean,
     hovered: DropZone,
     geometry: HomeGeometry,
-    backdrop: GraphicsLayer,
     onGone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val motion = MaterialTheme.motionScheme
     val appear = remember { Animatable(0f) }
     val latestOnGone by rememberUpdatedState(onGone)
-    // fades out as well as in; the caller keeps the bar composed until this reports it has finished
     LaunchedEffect(visible) {
-        appear.animateTo(if (visible) 1f else 0f, tween(DROP_BAR_FADE_MS))
+        appear.animateTo(if (visible) 1f else 0f, motion.fastEffectsSpec())
         if (!visible) latestOnGone()
     }
-    val blurred = rememberGraphicsLayer()
-    val blurPx = with(LocalDensity.current) { DROP_BAR_BLUR.toPx() }
-    Box(
+    val density = LocalDensity.current
+    val halfGapPx = with(density) { TILE_GAP.toPx() / 2f }
+    val slopPx = with(density) { TILE_HIT_SLOP.toPx() }
+    val slidePx = with(density) { BAR_SLIDE.toPx() }
+    val showRemove = session.payload is DragPayload.Existing
+    val showUninstall = session.payload.canUninstall()
+    if (!showRemove) geometry.removeBounds = null
+    if (!showUninstall) geometry.uninstallBounds = null
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                alpha = appear.value
-                // offscreen so the fade mask below only cuts into the blur, never into what is behind the bar
-                compositingStrategy = CompositingStrategy.Offscreen
+                alpha = appear.value.coerceIn(0f, 1f)
+                translationY = -slidePx * (1f - appear.value)
             }
-            .drawWithContent {
-                blurred.renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                // recorded at the full backdrop size so the blur samples content below the bar, not a clamped edge
-                blurred.record(size = backdrop.size) { drawLayer(backdrop) }
-                clipRect { this@drawWithContent.drawLayer(blurred) }
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Black, BLUR_SOLID_UNTIL to Color.Black, 1f to Color.Transparent),
-                    blendMode = BlendMode.DstIn,
-                )
-                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = DROP_BAR_DIM_ALPHA), Color.Transparent)))
-                drawContent()
-            },
+            .statusBarsPadding()
+            .padding(horizontal = BAR_SIDE_PADDING, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.CenterHorizontally),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = 16.dp, bottom = 56.dp),
-            horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.Top,
-        ) {
-            if (session.payload is DragPayload.Existing) {
-                DropBarTarget(
-                    label = stringResource(R.string.workspace_remove),
-                    icon = Icons.Outlined.Close,
-                    active = hovered == DropZone.Remove,
-                    onBounds = { geometry.removeBounds = it },
-                )
-            } else {
-                geometry.removeBounds = null
-            }
-            if (session.payload.canUninstall()) {
-                DropBarTarget(
-                    label = stringResource(R.string.workspace_uninstall),
-                    icon = Icons.Outlined.Delete,
-                    active = hovered == DropZone.Uninstall,
-                    onBounds = { geometry.uninstallBounds = it },
-                )
-            } else {
-                geometry.uninstallBounds = null
-            }
+        // a lone tile takes the width of one of a pair, like a half width quick settings tile
+        val tileModifier = if (showRemove && showUninstall) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
+        if (showRemove) {
+            DropBarTile(
+                label = stringResource(R.string.workspace_remove),
+                icon = Icons.Outlined.Close,
+                active = hovered == DropZone.Remove,
+                onBounds = { geometry.removeBounds = dropTargetHitRect(it, halfGapPx, slopPx) },
+                modifier = tileModifier,
+            )
+        }
+        if (showUninstall) {
+            DropBarTile(
+                label = stringResource(R.string.workspace_uninstall),
+                icon = Icons.Outlined.Delete,
+                active = hovered == DropZone.Uninstall,
+                onBounds = { geometry.uninstallBounds = dropTargetHitRect(it, halfGapPx, slopPx) },
+                modifier = tileModifier,
+            )
         }
     }
 }
 
+/**
+ * the area that counts as over a tile: from the top of the screen down past the tile, so a quick
+ * flick upward still lands, and out to the middle of the gap beside it so there is no dead strip.
+ */
+internal fun dropTargetHitRect(tile: Rect, halfGapPx: Float, bottomSlopPx: Float): Rect =
+    Rect(tile.left - halfGapPx, 0f, tile.right + halfGapPx, tile.bottom + bottomSlopPx)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DropBarTarget(label: String, icon: ImageVector, active: Boolean, onBounds: (Rect) -> Unit) {
-    val container by animateColorAsState(
-        if (active) MaterialTheme.colorScheme.errorContainer else Color.White.copy(alpha = INACTIVE_TARGET_ALPHA),
-        label = "drop_target_color",
+private fun DropBarTile(label: String, icon: ImageVector, active: Boolean, onBounds: (Rect) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val container by animateColorAsState(if (active) colors.error else colors.surfaceContainerHigh, motion.fastEffectsSpec(), label = "tile_container")
+    val content by animateColorAsState(if (active) colors.onError else colors.onSurface, motion.fastEffectsSpec(), label = "tile_content")
+    val iconPlate by animateColorAsState(
+        if (active) colors.onError.copy(alpha = ACTIVE_ICON_PLATE_ALPHA) else colors.surfaceContainerHighest,
+        motion.fastEffectsSpec(),
+        label = "tile_icon_plate",
     )
-    val content = if (active) MaterialTheme.colorScheme.onErrorContainer else Color.White
-    val scale by animateFloatAsState(if (active) ACTIVE_TARGET_SCALE else 1f, label = "drop_target_scale")
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // the tile squares off when it is the target, the same shape change quick settings tiles make
+    val corner by animateDpAsState(if (active) ACTIVE_CORNER else TILE_HEIGHT / 2, motion.fastSpatialSpec(), label = "tile_corner")
+    val scale by animateFloatAsState(if (active) ACTIVE_TILE_SCALE else 1f, motion.fastSpatialSpec(), label = "tile_scale")
+    Row(
+        modifier = modifier
+            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .height(TILE_HEIGHT)
+            .background(container, RoundedCornerShape(corner))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             modifier = Modifier
-                // the hit area is grown well past the circle so a quick flick upward still lands on it
-                .onGloballyPositioned { coords ->
-                    val b = coords.boundsInRoot()
-                    onBounds(Rect(b.left - 48f, b.top - 200f, b.right + 48f, b.bottom + 96f))
-                }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .size(TARGET_SIZE)
-                .background(container, CircleShape),
+                .size(ICON_PLATE_SIZE)
+                .background(iconPlate, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            label,
+            color = content,
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-private const val DROP_BAR_FADE_MS = 150
 /** how far in from each side of an icon, in half cells, a finger must be to merge with it */
 private const val MERGE_INSET = 0.5f
-private const val DROP_BAR_DIM_ALPHA = 0.55f
-private const val BLUR_SOLID_UNTIL = 0.6f
-private val DROP_BAR_BLUR = 40.dp
-private const val INACTIVE_TARGET_ALPHA = 0.2f
-private const val ACTIVE_TARGET_SCALE = 1.15f
-private val TARGET_SIZE = 72.dp
+private val TILE_HEIGHT = 64.dp
+private val TILE_GAP = 8.dp
+private val BAR_SIDE_PADDING = 16.dp
+private val ICON_PLATE_SIZE = 40.dp
+private val ACTIVE_CORNER = 20.dp
+private val TILE_HIT_SLOP = 32.dp
+private val BAR_SLIDE = 24.dp
+private const val ACTIVE_TILE_SCALE = 1.04f
+private const val ACTIVE_ICON_PLATE_ALPHA = 0.16f
 
 /** an outline on the cell the dragged icon would land in */
 @Composable
