@@ -112,7 +112,7 @@ I built Spark Launcher with the assistance of Claude Code. If you do not want to
 
 ## License
 
-Copyright (C) 2026 Hunter Pageau and Spark Launcher contributors
+Copyright (C) 2026 ThisIsHP64 and Spark Launcher contributors
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
 
