@@ -161,7 +161,7 @@
     <string name="settings_about_check_updates_summary">Opens the releases page on GitHub</string>
     <string name="settings_about_no_browser">No browser found to open the releases page</string>
     <string name="settings_about_credits">Credits</string>
-    <string name="settings_about_author">ThisIsHP64 (Hunter Pageau)</string>
+    <string name="settings_about_author">ThisIsHP64</string>
     <string name="settings_about_author_role">Creator and developer</string>
     <string name="settings_about_legal">Privacy and licenses</string>
     <string name="settings_about_privacy">Private by design</string>
@@ -169,7 +169,7 @@
     <string name="settings_about_license">License</string>
     <string name="settings_about_libraries">Open source licenses</string>
     <string name="settings_about_libraries_summary">The libraries Spark is built on</string>
-    <string name="settings_about_copyright">Copyright © 2026 Hunter Pageau and Spark Launcher contributors</string>
+    <string name="settings_about_copyright">Copyright © 2026 ThisIsHP64 and Spark Launcher contributors</string>
     <string name="settings_license_gpl3">GNU General Public License v3.0 or later</string>
     <string name="settings_license_apache2">Apache License 2.0</string>
     <string name="settings_license_mit">MIT License</string>
