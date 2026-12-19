@@ -56,8 +56,9 @@ internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
  * shortcuts, contacts, and settings as full width rows below the apps. [topHit] is set when no app
  * matched, so the first row here is the one the go key opens and gets the highlight.
  */
-internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit?, viewModel: DrawerViewModel) {
+internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit?, viewModel: DrawerViewModel, rhythm: DrawerRhythm) {
     if (results.shortcuts.isNotEmpty()) {
+        with(rhythm) { piece("shortcuts", top = 0.dp, bottom = RowEdge) }
         header("h_shortcuts", R.string.search_section_shortcuts)
         itemsIndexed(results.shortcuts, key = { _, hit -> "s_${hit.shortcut.key}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, hit ->
             ResultRow(
@@ -76,6 +77,7 @@ internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit
         }
     }
     if (results.contacts.isNotEmpty()) {
+        with(rhythm) { piece("contacts", top = 0.dp, bottom = RowEdge) }
         header("h_contacts", R.string.search_section_contacts)
         itemsIndexed(results.contacts, key = { _, hit -> "c_${hit.lookupUri}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, hit ->
             ResultRow(
@@ -90,6 +92,7 @@ internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit
         }
     }
     if (results.settings.isNotEmpty()) {
+        with(rhythm) { piece("settings", top = 0.dp, bottom = RowEdge) }
         header("h_settings", R.string.search_section_settings)
         itemsIndexed(results.settings, key = { _, hit -> "t_${hit.action}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, hit ->
             ResultRow(
@@ -111,7 +114,8 @@ private fun LazyGridScope.header(key: String, title: Int) {
             text = stringResource(title),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
+            // the rhythm spaces the heading from what is above; below it, the first row keeps half a segment gap itself
+            modifier = Modifier.padding(start = 16.dp, bottom = LauncherTokens.DrawerHeadingGap - RowEdge),
         )
     }
 }

@@ -41,6 +41,12 @@ object LauncherTokens {
     /** the side inset of everything spanning the drawer: the search bar, the profile tabs, and the rows under them */
     val DrawerInset: Dp = 16.dp
 
+    /** the visible space between the drawer's pieces from top to bottom, the same as its side inset so the edges match */
+    val DrawerGap: Dp = 16.dp
+
+    /** the visible space from a search section's heading to its first row, tighter so the heading reads as part of it */
+    val DrawerHeadingGap: Dp = 8.dp
+
     /**
      * the drawer's rows, for search results and profile controls, colored like the profile tabs above
      * them: the tabs' track as the row and their highlight for the row the go key opens

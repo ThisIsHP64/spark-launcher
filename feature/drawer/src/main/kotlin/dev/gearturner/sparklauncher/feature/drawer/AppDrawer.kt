@@ -126,7 +126,10 @@ import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 
 /** one inset for the top and sides so the search bar sits evenly inside the sheet */
 private val SearchBarInset = LauncherTokens.DrawerInset
-private val DrawerCellPadding = 8.dp
+internal val DrawerCellPadding = 8.dp
+
+// the drawer's notes under the search bar sit further in than the bar so they read as text, not a control
+private val NoteSideInset = 32.dp
 
 
 // app cells take this from the sheet's edge and center their icons in what is left
@@ -323,7 +326,8 @@ fun AppDrawer(
                             orientation = Orientation.Vertical,
                             onDragStopped = { velocity -> drawer.settle(-velocity) },
                         )
-                        .padding(SearchBarInset)
+                        // nothing below the bar: the tabs and the grid each keep the drawer gap above themselves
+                        .padding(start = SearchBarInset, top = SearchBarInset, end = SearchBarInset)
                         .focusRequester(searchFocus),
                 )
                 if (searchOnly && state.query.isBlank()) {
@@ -333,7 +337,7 @@ fun AppDrawer(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(32.dp),
+                            .padding(start = NoteSideInset, top = LauncherTokens.DrawerGap, end = NoteSideInset),
                     )
                 }
                 if (state.shownEntries.isEmpty() && state.results.isEmpty && state.query.isNotBlank()) {
@@ -343,7 +347,7 @@ fun AppDrawer(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(32.dp),
+                            .padding(start = NoteSideInset, top = LauncherTokens.DrawerGap, end = NoteSideInset),
                     )
                 }
                 if (state.hasTabs) {
@@ -428,7 +432,7 @@ private fun ProfileTabs(tabs: List<DrawerTab>, pagerState: PagerState, onSelect:
         horizontalArrangement = Arrangement.spacedBy(ProfileToggleGap),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SearchBarInset, end = SearchBarInset, bottom = DrawerCellPadding)
+            .padding(start = SearchBarInset, top = LauncherTokens.DrawerGap, end = SearchBarInset)
             .height(ProfileToggleHeight)
             .selectableGroup()
             .drawBehind {
@@ -518,14 +522,24 @@ private fun DrawerGrid(
         modifier = Modifier.fillMaxSize(),
     ) {
         val topHit = state.topHit
-        state.results.calculation?.let { calculatorRow(state.query.trim(), it) }
+        // spaces every piece below the bar or tabs the same visible gap apart
+        val rhythm = DrawerRhythm()
+        state.results.calculation?.let {
+            with(rhythm) { rows("calc") }
+            calculatorRow(state.query.trim(), it)
+        }
         // the profile's own controls lead its tab while browsing, and step aside for a search
         if (state.query.isBlank()) {
             when (tab) {
-                DrawerTab.WORK -> workPauseRow(state.workPaused, viewModel::setWorkPaused)
+                DrawerTab.WORK -> {
+                    with(rhythm) { rows("work") }
+                    workPauseRow(state.workPaused, viewModel::setWorkPaused)
+                }
                 DrawerTab.PRIVATE -> if (state.privateLocked) {
+                    with(rhythm) { piece("private_locked", top = 0.dp, bottom = 0.dp) }
                     privateSpaceLocked { viewModel.setPrivateLocked(false) }
                 } else {
+                    with(rhythm) { rows("private") }
                     privateSpaceRows(
                         hasSettings = viewModel.hasPrivateSpaceSettings,
                         onLock = { viewModel.setPrivateLocked(true) },
@@ -537,6 +551,7 @@ private fun DrawerGrid(
             }
         }
         if (tab == DrawerTab.PERSONAL && state.privateSpaceFindable && namesPrivateSpace(state.query, privateSpaceName)) {
+            with(rhythm) { rows("private_hit") }
             privateSpaceHit {
                 onRevealPrivate()
                 viewModel.setPrivateLocked(false)
@@ -544,6 +559,7 @@ private fun DrawerGrid(
         }
         // private apps are never on home, so in home only mode their tab is the one place they are listed
         val shown = if (searchOnly && state.query.isBlank() && tab != DrawerTab.PRIVATE) emptyList() else entries
+        if (shown.isNotEmpty()) with(rhythm) { icons("apps") }
         items(shown, key = { entry -> entry.app.key.toString() }) { entry ->
             DrawerItem(
                 entry = entry,
@@ -555,7 +571,7 @@ private fun DrawerGrid(
                 drawer = drawer,
             )
         }
-        searchSections(state.results, topHit, viewModel)
+        searchSections(state.results, topHit, viewModel, rhythm)
     }
 }
 

@@ -97,8 +97,7 @@ internal fun LazyGridScope.privateSpaceLocked(onUnlock: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 24.dp),
+                .fillMaxWidth(),
         ) {
             SparkEmptyNote(stringResource(R.string.drawer_private_locked))
             TextButton(
