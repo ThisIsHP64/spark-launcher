@@ -18,7 +18,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import dev.gearturner.sparklauncher.core.model.WidgetOptions
 import kotlin.math.roundToInt
 
@@ -79,6 +85,11 @@ private fun ToggleRow(label: String, checked: Boolean, index: Int, onChange: (Bo
         onClick = { onChange(!checked) },
         shapes = steadyShapes(index, ROW_COUNT),
         colors = rowColors(),
+        // the switch inside draws state only, so the row tells accessibility services it is the switch
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         // the row handles the tap, so the switch only shows the state
         trailingContent = { SparkSwitch(checked) },
     ) {

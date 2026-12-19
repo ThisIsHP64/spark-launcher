@@ -61,7 +61,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
@@ -126,7 +125,6 @@ private val TopHitInset = 4.dp
 private val ProfileToggleHeight = 48.dp
 
 // separate rounded rectangles with one fixed shape, like the quick settings tiles, so only color marks the selection
-private val ProfileToggleCorner = 16.dp
 private val ProfileToggleGap = 8.dp
 private val ProfileToggleIconSize = 18.dp
 
@@ -366,6 +364,7 @@ private fun ProfileTabs(pagerState: PagerState, onSelect: (Int) -> Unit) {
     // theme roles rather than fixed colors, so the toggle follows the wallpaper like the rest of the system
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val highlight = MaterialTheme.colorScheme.primaryContainer
+    val tileShape = MaterialTheme.shapes.large
     Row(
         horizontalArrangement = Arrangement.spacedBy(ProfileToggleGap),
         modifier = Modifier
@@ -375,7 +374,7 @@ private fun ProfileTabs(pagerState: PagerState, onSelect: (Int) -> Unit) {
             .selectableGroup()
             .drawBehind {
                 val gap = ProfileToggleGap.toPx()
-                val corner = CornerRadius(ProfileToggleCorner.toPx())
+                val corner = CornerRadius(tileShape.topStart.toPx(size, this))
                 val tile = (size.width - gap) / 2f
                 val (personal, work) = profileHighlight(progress())
                 // edges are worked out left to right, then mirrored so the highlight follows the row in rtl
@@ -428,7 +427,7 @@ private fun ProfileTile(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(ProfileToggleCorner))
+            .clip(MaterialTheme.shapes.large)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
     ) {
         Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(ProfileToggleIconSize))

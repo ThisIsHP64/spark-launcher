@@ -87,8 +87,6 @@ private val PreviewBox = 160.dp
 /** the space above the header row and between it and the search field */
 private val HeaderGap = 8.dp
 
-/** the rounding of the sheet's top corners while it slides, and always when it is narrower than the screen */
-private val SheetCorner = 28.dp
 
 // the standard scheme for this one surface, as material allows: its springs barely overshoot, so the
 // sheet never lifts back into view as it closes the way the expressive springs would
@@ -151,7 +149,9 @@ fun WidgetPicker(
         // home beside the sheet stays out of reach while it is open; a tap there closes the picker
         Box(modifier = Modifier.fillMaxSize().pointerInput(controller) { detectTapGestures { controller.close() } })
     }
-    val corner = with(LocalDensity.current) { SheetCorner.toPx() }
+    // the sheet's top corners while it slides, and always when it is narrower than the screen
+    val density = LocalDensity.current
+    val corner = MaterialTheme.shapes.extraLarge.topStart.toPx(Size.Unspecified, density)
     val screenCorners = rememberScreenCorners()
     // a surface sets the theme's text color and swallows touches, so nothing behind it reacts. it
     // shares the drawer's material: a see through tint over the blurred wallpaper and home, and

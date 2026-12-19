@@ -210,13 +210,8 @@ fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifie
         } else if (preview != null) {
             Box(modifier = lifted) { preview() }
         } else {
-            // widgets have no single bitmap, so a soft plate stands in while they move
-            Box(
-                modifier = lifted.background(
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-                    MaterialTheme.shapes.largeIncreased,
-                ),
-            )
+            // widgets have no single bitmap, so the same plate as the widget cards stands in while they move
+            Box(modifier = lifted.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.largeIncreased))
         }
         val label = session.label
         if (showLabels && label != null && shrink < 1f) {
