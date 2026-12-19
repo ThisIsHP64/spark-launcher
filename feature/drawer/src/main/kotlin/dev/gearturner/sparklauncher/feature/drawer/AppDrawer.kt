@@ -279,8 +279,8 @@ fun AppDrawer(
                 }
                 .nestedScroll(closeOnOverscroll),
         ) {
-            // a surface sets the theme's text color and swallows touches, so home icons below never react.
-            // it is a see through tint over the blurred wallpaper, like the notification shade, and
+            // a surface swallows touches, so home icons below never react. its content color does not
+            // reach the column beside it, which takes the launcher's default instead. it is a see through tint over the blurred wallpaper, like the notification shade, and
             // solid when the system is not blurring anything behind it
             Surface(color = LauncherTokens.drawerSheetColor(blurBehind), modifier = Modifier.fillMaxSize()) {}
             Column(

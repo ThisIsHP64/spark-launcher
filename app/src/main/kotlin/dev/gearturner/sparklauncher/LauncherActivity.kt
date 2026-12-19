@@ -1,5 +1,7 @@
 package dev.gearturner.sparklauncher
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import dev.gearturner.sparklauncher.core.apps.NotificationDots
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
@@ -119,6 +121,9 @@ class LauncherActivity : ComponentActivity() {
             val dots by notificationDots.dots.collectAsStateWithLifecycle()
             SparkTheme(loaded) {
                 CompositionLocalProvider(
+                    // the launcher window has no surface of its own, so text and icons outside one
+                    // would otherwise fall back to black; anything over the wallpaper sets its own color
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                     LocalIconRepository provides iconRepository,
                     LocalHomeIconRegistry provides iconRegistry,
                     LocalWidgetBinder provides widgetBinder,
