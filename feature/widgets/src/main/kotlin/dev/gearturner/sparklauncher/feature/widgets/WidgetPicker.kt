@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import dev.gearturner.sparklauncher.core.design.SparkSearchField
@@ -38,9 +39,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -191,7 +189,7 @@ fun WidgetPicker(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = controller::close) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.widget_picker_close))
+                Icon(SparkSymbols.Close, contentDescription = stringResource(R.string.widget_picker_close))
             }
         }
         SparkSearchField(
@@ -352,7 +350,7 @@ private fun CreateWidgetCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Filled.AutoAwesome,
+                SparkSymbols.AutoAwesome,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(32.dp),

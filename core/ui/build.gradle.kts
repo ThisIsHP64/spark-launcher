@@ -15,5 +15,4 @@ dependencies {
     // the choice dialog and its choices live in the design language, and callers of core ui use them
     api(project(":core:design"))
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.compose.material.icons.extended)
 }

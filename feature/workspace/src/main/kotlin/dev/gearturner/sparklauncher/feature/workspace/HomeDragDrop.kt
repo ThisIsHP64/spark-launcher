@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import dev.gearturner.sparklauncher.core.design.LauncherTokens
@@ -22,9 +23,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -272,7 +270,7 @@ internal fun DropBar(
         if (showRemove) {
             DropBarTile(
                 label = stringResource(R.string.workspace_remove),
-                icon = Icons.Outlined.Close,
+                icon = SparkSymbols.Close,
                 active = hovered == DropZone.Remove,
                 onBounds = { geometry.removeBounds = dropTargetHitRect(it, halfGapPx, slopPx) },
                 modifier = tileModifier,
@@ -281,7 +279,7 @@ internal fun DropBar(
         if (showUninstall) {
             DropBarTile(
                 label = stringResource(R.string.workspace_uninstall),
-                icon = Icons.Outlined.Delete,
+                icon = SparkSymbols.Delete,
                 active = hovered == DropZone.Uninstall,
                 onBounds = { geometry.uninstallBounds = dropTargetHitRect(it, halfGapPx, slopPx) },
                 modifier = tileModifier,

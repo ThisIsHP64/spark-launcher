@@ -1,7 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NotificationsActive
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -20,7 +19,7 @@ internal fun NotificationAccessCard(settings: LauncherSettings, viewModel: Setti
     }
     if (granted || !settings.notificationDots) return
     AccessCard(
-        icon = Icons.Outlined.NotificationsActive,
+        icon = SparkSymbols.NotificationsActive,
         title = stringResource(R.string.settings_dots_access_title),
         body = stringResource(R.string.settings_dots_access_body),
         action = stringResource(R.string.settings_dots_access_open),

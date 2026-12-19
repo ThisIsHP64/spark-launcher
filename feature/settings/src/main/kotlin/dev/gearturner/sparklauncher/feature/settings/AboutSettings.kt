@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import dev.gearturner.sparklauncher.core.design.LogoFill
 import dev.gearturner.sparklauncher.core.design.SparkTokens
 import dev.gearturner.sparklauncher.core.design.SparkGroup
@@ -33,12 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,24 +95,24 @@ internal fun LazyListScope.aboutPage(onOpenLicense: (LicenseKind) -> Unit, onOpe
             link(
                 stringResource(R.string.settings_about_check_updates),
                 stringResource(R.string.settings_about_check_updates_summary),
-                Icons.Outlined.SystemUpdate,
+                SparkSymbols.SystemUpdate,
             ) { openReleasesPage(context) { notify(noBrowser) } }
         }
     }
     item { SparkSectionHeader(stringResource(R.string.settings_about_credits)) }
     item {
         SparkGroup {
-            info(stringResource(R.string.settings_about_author), stringResource(R.string.settings_about_author_role), Icons.Outlined.Person)
+            info(stringResource(R.string.settings_about_author), stringResource(R.string.settings_about_author_role), SparkSymbols.Person)
         }
     }
     item { SparkSectionHeader(stringResource(R.string.settings_about_legal)) }
     item {
         SparkGroup {
-            info(stringResource(R.string.settings_about_privacy), stringResource(R.string.settings_about_privacy_summary), Icons.Outlined.Shield)
-            link(stringResource(R.string.settings_about_license), stringResource(R.string.settings_license_gpl3), Icons.Outlined.Description) {
+            info(stringResource(R.string.settings_about_privacy), stringResource(R.string.settings_about_privacy_summary), SparkSymbols.Shield)
+            link(stringResource(R.string.settings_about_license), stringResource(R.string.settings_license_gpl3), SparkSymbols.Description) {
                 onOpenLicense(LicenseKind.GPL3)
             }
-            link(stringResource(R.string.settings_about_libraries), stringResource(R.string.settings_about_libraries_summary), Icons.Outlined.Code) {
+            link(stringResource(R.string.settings_about_libraries), stringResource(R.string.settings_about_libraries_summary), SparkSymbols.Code) {
                 onOpenLibraries()
             }
         }

@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import dev.gearturner.sparklauncher.core.design.steadyShapes
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.ListItemDefaults
@@ -15,9 +16,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,7 +45,7 @@ internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
             title = result,
             subtitle = stringResource(R.string.search_calculator_subtitle, expression),
             highlighted = false,
-            leading = { VectorIcon(Icons.Outlined.Calculate) },
+            leading = { VectorIcon(SparkSymbols.Calculate) },
             onClick = { copyToClipboard(context, label, result) },
         )
     }
@@ -99,7 +97,7 @@ internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit
                 title = hit.title,
                 subtitle = null,
                 highlighted = topHit == TopHit.Setting(hit),
-                leading = { VectorIcon(Icons.Outlined.Settings) },
+                leading = { VectorIcon(SparkSymbols.Settings) },
                 onClick = { viewModel.openSetting(hit) },
             )
         }

@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import dev.gearturner.sparklauncher.core.design.Choice
 import dev.gearturner.sparklauncher.core.design.SparkGroup
 import dev.gearturner.sparklauncher.core.design.SparkTokens
@@ -18,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +70,7 @@ private fun ServiceCard(settings: LauncherSettings, viewModel: SettingsViewModel
     }
     if (enabled || !settings.gestures.needsAccessibilityService) return
     AccessCard(
-        icon = Icons.Outlined.TouchApp,
+        icon = SparkSymbols.TouchApp,
         title = stringResource(R.string.settings_service_title),
         body = stringResource(R.string.settings_service_body),
         action = stringResource(R.string.settings_service_open),

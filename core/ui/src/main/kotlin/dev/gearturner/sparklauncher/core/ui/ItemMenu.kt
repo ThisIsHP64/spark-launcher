@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.core.ui
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import android.graphics.Rect as AndroidRect
 import androidx.compose.ui.platform.LocalView
 
@@ -43,8 +44,6 @@ import dev.gearturner.sparklauncher.core.design.SparkTokens
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -338,7 +337,7 @@ private fun ShortcutItem(
                     onDismiss()
                     pin(shortcut)
                 }) {
-                    Icon(Icons.Outlined.PushPin, contentDescription = stringResource(R.string.ui_pin_shortcut, shortcut.shortLabel))
+                    Icon(SparkSymbols.PushPin, contentDescription = stringResource(R.string.ui_pin_shortcut, shortcut.shortLabel))
                 }
             }
         },

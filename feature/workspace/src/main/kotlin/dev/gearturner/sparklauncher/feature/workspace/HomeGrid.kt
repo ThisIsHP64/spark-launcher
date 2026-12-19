@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import dev.gearturner.sparklauncher.core.apps.DotKey
 import dev.gearturner.sparklauncher.core.apps.dotKey
@@ -23,15 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SwipeVertical
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -414,8 +406,8 @@ private fun FolderTileView(
             iconBounds = anchor::boundsInRoot,
             actions = listOf(
                 // renaming happens in the open folder's title, so the menu opens it ready to type
-                MenuAction(rename, Icons.Outlined.Edit) { onOpenFolder(OpenFolder(folder.itemId, anchor.boundsInRoot(), editName = true)) },
-                MenuAction(remove, Icons.Outlined.Close, MenuGroup.Destructive) { viewModel.remove(folder.itemId) },
+                MenuAction(rename, SparkSymbols.Edit) { onOpenFolder(OpenFolder(folder.itemId, anchor.boundsInRoot(), editName = true)) },
+                MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(folder.itemId) },
             ),
         )
     }
@@ -508,17 +500,17 @@ private fun homeItemActions(
     val widgets = stringResource(R.string.workspace_widgets)
     val picker = LocalWidgetPicker.current
     return buildList {
-        add(MenuAction(appInfo, Icons.Outlined.Info) { viewModel.openAppInfo(cell, anchor.request()) })
+        add(MenuAction(appInfo, SparkSymbols.Info) { viewModel.openAppInfo(cell, anchor.request()) })
         if (picker != null && cell.shortcut == null && viewModel.hasWidgets(cell.app.key.packageName)) {
-            add(MenuAction(widgets, Icons.Outlined.Widgets) { picker.open(cell.app.key.packageName) })
+            add(MenuAction(widgets, SparkSymbols.Widgets) { picker.open(cell.app.key.packageName) })
         }
-        add(MenuAction(rename, Icons.Outlined.Edit, onClick = onRename))
-        if (cell.shortcut == null && viewModel.canChangeIcon(cell.app.key)) add(MenuAction(changeIcon, Icons.Outlined.Image, onClick = onChangeIcon))
-        if (cell.shortcut == null) add(MenuAction(swipeActions, Icons.Outlined.SwipeVertical, onClick = onSwipeActions))
-        if (viewModel.canHide(cell)) add(MenuAction(hide, Icons.Outlined.VisibilityOff) { viewModel.hide(cell) })
-        add(MenuAction(remove, Icons.Outlined.Close, MenuGroup.Destructive) { viewModel.remove(cell.itemId) })
+        add(MenuAction(rename, SparkSymbols.Edit, onClick = onRename))
+        if (cell.shortcut == null && viewModel.canChangeIcon(cell.app.key)) add(MenuAction(changeIcon, SparkSymbols.Image, onClick = onChangeIcon))
+        if (cell.shortcut == null) add(MenuAction(swipeActions, SparkSymbols.SwipeVertical, onClick = onSwipeActions))
+        if (viewModel.canHide(cell)) add(MenuAction(hide, SparkSymbols.VisibilityOff) { viewModel.hide(cell) })
+        add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(cell.itemId) })
         if (viewModel.canUninstall(cell)) {
-            add(MenuAction(uninstall, Icons.Outlined.Delete, MenuGroup.Destructive) { viewModel.uninstall(cell.app.key) })
+            add(MenuAction(uninstall, SparkSymbols.Delete, MenuGroup.Destructive) { viewModel.uninstall(cell.app.key) })
         }
     }
 }

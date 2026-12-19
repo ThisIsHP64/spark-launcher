@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.gearturner.sparklauncher.core.model.DropTarget
@@ -16,10 +17,6 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Wallpaper
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.ui.unit.IntOffset
 import dev.gearturner.sparklauncher.core.model.Span
 import dev.gearturner.sparklauncher.core.model.SUBGRID
@@ -494,8 +491,8 @@ private fun EmptySpaceMenu(at: Offset?, onDismiss: () -> Unit, onWidgets: () -> 
     var anchor by remember { mutableStateOf(Offset.Zero) }
     if (at != null) anchor = at
     val actions = listOf(
-        MenuAction(stringResource(R.string.workspace_widgets), Icons.Outlined.Widgets, onClick = onWidgets),
-        MenuAction(wallpaperTitle, Icons.Outlined.Wallpaper) {
+        MenuAction(stringResource(R.string.workspace_widgets), SparkSymbols.Widgets, onClick = onWidgets),
+        MenuAction(wallpaperTitle, SparkSymbols.Wallpaper) {
             try {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), wallpaperTitle))
             } catch (e: ActivityNotFoundException) {
@@ -503,7 +500,7 @@ private fun EmptySpaceMenu(at: Offset?, onDismiss: () -> Unit, onWidgets: () -> 
                 Toast.makeText(context, R.string.workspace_no_wallpaper_app, Toast.LENGTH_SHORT).show()
             }
         },
-        MenuAction(stringResource(R.string.workspace_settings), Icons.Outlined.Settings, onClick = onSettings),
+        MenuAction(stringResource(R.string.workspace_settings), SparkSymbols.Settings, onClick = onSettings),
     )
     Box(
         modifier = Modifier.offset { IntOffset(anchor.x.roundToInt(), anchor.y.roundToInt()) },

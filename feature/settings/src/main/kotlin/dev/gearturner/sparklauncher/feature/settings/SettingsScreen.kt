@@ -1,6 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
-import androidx.compose.material.icons.filled.VisibilityOff
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material3.ListItemShapes
@@ -43,16 +43,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.filled.Add
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.filled.Remove
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
@@ -60,8 +52,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.pluralStringResource
 import dev.gearturner.sparklauncher.core.model.AppKey
@@ -90,8 +80,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -321,25 +309,25 @@ private fun LazyListScope.mainPage(open: (SettingsPage) -> Unit, onOpenHidden: (
         SparkGroup {
             // filled glyphs on circles, as pixel settings leads its top level; the hue is used only
             // when the language gives each section its own
-            section(R.string.settings_page_look, R.string.settings_page_look_summary, Icons.Filled.Palette, SectionHue.Orange) {
+            section(R.string.settings_page_look, R.string.settings_page_look_summary, SparkSymbols.Palette, SectionHue.Orange) {
                 open(SettingsPage.LOOK)
             }
-            section(R.string.settings_page_home, R.string.settings_page_home_summary, Icons.Filled.GridView, SectionHue.Blue) {
+            section(R.string.settings_page_home, R.string.settings_page_home_summary, SparkSymbols.GridView, SectionHue.Blue) {
                 open(SettingsPage.HOME)
             }
-            section(R.string.settings_page_drawer, R.string.settings_page_drawer_summary, Icons.Filled.Apps, SectionHue.Blue) {
+            section(R.string.settings_page_drawer, R.string.settings_page_drawer_summary, SparkSymbols.Apps, SectionHue.Blue) {
                 open(SettingsPage.DRAWER)
             }
             // asks for the lock before opening; no count, since even how many apps are hidden is
             // something the lock keeps private
-            section(R.string.settings_hidden_apps, R.string.settings_hidden_apps_summary, Icons.Filled.VisibilityOff, SectionHue.Blue, onClick = onOpenHidden)
-            section(R.string.settings_page_gestures, R.string.settings_page_gestures_summary, Icons.Filled.Gesture, SectionHue.Pink) {
+            section(R.string.settings_hidden_apps, R.string.settings_hidden_apps_summary, SparkSymbols.VisibilityOffFilled, SectionHue.Blue, onClick = onOpenHidden)
+            section(R.string.settings_page_gestures, R.string.settings_page_gestures_summary, SparkSymbols.Gesture, SectionHue.Pink) {
                 open(SettingsPage.GESTURES)
             }
-            section(R.string.settings_page_search, R.string.settings_page_search_summary, Icons.Filled.Search, SectionHue.Cyan) {
+            section(R.string.settings_page_search, R.string.settings_page_search_summary, SparkSymbols.Search, SectionHue.Cyan) {
                 open(SettingsPage.SEARCH)
             }
-            section(R.string.settings_page_about, R.string.settings_page_about_summary, Icons.Filled.Info, SectionHue.Cyan) {
+            section(R.string.settings_page_about, R.string.settings_page_about_summary, SparkSymbols.InfoFilled, SectionHue.Cyan) {
                 open(SettingsPage.ABOUT)
             }
         }
@@ -530,7 +518,7 @@ private fun LazyListScope.homePage(
                 0 -> stringResource(R.string.settings_pinned_none)
                 else -> pluralStringResource(R.plurals.settings_pinned_count, pinnedCount, pinnedCount)
             }
-            link(stringResource(R.string.settings_pinned_shortcuts), summary, Icons.Outlined.PushPin, onClick = onOpenPinned)
+            link(stringResource(R.string.settings_pinned_shortcuts), summary, SparkSymbols.PushPin, onClick = onOpenPinned)
         }
     }
 }
@@ -719,11 +707,11 @@ private fun Stepper(
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         IconButton(onClick = { step(value - 1) }, enabled = value > range.first) {
-            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.settings_decrease, label))
+            Icon(SparkSymbols.Remove, contentDescription = stringResource(R.string.settings_decrease, label))
         }
         Text(display(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(56.dp), textAlign = TextAlign.Center)
         IconButton(onClick = { step(value + 1) }, enabled = value < range.last) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.settings_increase, label))
+            Icon(SparkSymbols.Add, contentDescription = stringResource(R.string.settings_increase, label))
         }
     }
 }
@@ -789,7 +777,7 @@ private fun SeedColorPicker(selected: Int, onSelect: (Int) -> Unit, onPreview: (
                 // the swatches run from yellow to deep purple, so the check takes whichever of black
                 // and white stands out against its own swatch
                 val check = if (swatch.luminance() > 0.4f) Color.Black else Color.White
-                if (color == selected) Icon(Icons.Filled.Check, contentDescription = null, tint = check)
+                if (color == selected) Icon(SparkSymbols.Check, contentDescription = null, tint = check)
             }
         }
     }

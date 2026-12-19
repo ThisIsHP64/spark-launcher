@@ -1,8 +1,7 @@
 package dev.gearturner.sparklauncher.core.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.model.AppShortcut
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
 import org.junit.Assert.assertEquals
@@ -11,9 +10,11 @@ import org.junit.Test
 
 class MenuGroupingTest {
 
+    // grouping never looks at the glyph, so one empty vector stands in for every action's icon
+    private val glyph = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).build()
     private val shortcut = AppShortcut(ShortcutKey("com.a", "s", 0), "Short", null, 0, true)
-    private val info = MenuAction("Info", Icons.Outlined.Info) {}
-    private val remove = MenuAction("Remove", Icons.Outlined.Close, MenuGroup.Destructive) {}
+    private val info = MenuAction("Info", glyph) {}
+    private val remove = MenuAction("Remove", glyph, MenuGroup.Destructive) {}
 
     @Test
     fun groupsRunShortcutsThenActionsThenDestructive() {
@@ -33,7 +34,7 @@ class MenuGroupingTest {
 
     @Test
     fun actionOrderIsKeptWithinAGroup() {
-        val second = MenuAction("Second", Icons.Outlined.Info) {}
+        val second = MenuAction("Second", glyph) {}
         assertEquals(listOf(MenuEntry.Action(info), MenuEntry.Action(second)), groupMenu(emptyList(), listOf(info, second)).single())
     }
 }

@@ -9,9 +9,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -96,11 +93,11 @@ fun SparkSearchField(
         placeholder = { Text(placeholder) },
         // material centers the glyph in a 48dp slot and starts the text past it, which leaves the
         // lens 15dp from the edge but 25dp from the text; the shift balances the two
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.offset(x = GlyphShift)) },
+        leadingIcon = { Icon(SparkSymbols.Search, contentDescription = null, modifier = Modifier.offset(x = GlyphShift)) },
         trailingIcon = {
             if (state.text.isNotEmpty()) {
                 IconButton(onClick = { state.clearText() }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.design_clear_search))
+                    Icon(SparkSymbols.Close, contentDescription = stringResource(R.string.design_clear_search))
                 }
             }
         },

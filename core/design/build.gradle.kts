@@ -8,6 +8,5 @@ android {
 }
 
 dependencies {
-    implementation(libs.compose.material.icons.extended)
     implementation(libs.materialkolor)
 }

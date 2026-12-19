@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,7 +51,7 @@ fun SparkFooter(text: String) = FooterNote(text, Modifier.padding(horizontal = S
 internal fun FooterNote(text: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Icon(
-            Icons.Outlined.Info,
+            SparkSymbols.Info,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
@@ -163,7 +160,7 @@ fun SparkSectionIcon(icon: ImageVector, hue: SectionHue) {
 /** the way up from a page, as a filled circle or a plain icon per the choices in effect */
 @Composable
 fun SparkBackButton(contentDescription: String, onClick: () -> Unit) {
-    val glyph = @Composable { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = contentDescription) }
+    val glyph = @Composable { Icon(SparkSymbols.ArrowBack, contentDescription = contentDescription) }
     when (SparkTokens.Choices.backButton) {
         BackButton.FilledCircle -> FilledIconButton(
             onClick = onClick,

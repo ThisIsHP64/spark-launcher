@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.RadioButton
@@ -198,8 +195,8 @@ fun ToggleRow(
 @Composable
 fun SparkSwitch(checked: Boolean, enabled: Boolean = true, onCheckedChange: ((Boolean) -> Unit)? = null) {
     val icon = when (SparkTokens.Choices.switchThumb) {
-        SwitchThumb.CheckAndCross -> if (checked) Icons.Filled.Check else Icons.Filled.Close
-        SwitchThumb.CheckOnly -> if (checked) Icons.Filled.Check else null
+        SwitchThumb.CheckAndCross -> if (checked) SparkSymbols.Check else SparkSymbols.Close
+        SwitchThumb.CheckOnly -> if (checked) SparkSymbols.Check else null
         SwitchThumb.Plain -> null
     }
     Switch(

@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import dev.gearturner.sparklauncher.core.design.SparkGroup
 import dev.gearturner.sparklauncher.core.design.SparkTokens
 import dev.gearturner.sparklauncher.core.design.panel
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +84,7 @@ private fun PinnedShortcutRow(entry: PinnedShortcut, onDelete: (ShortcutKey) -> 
         trailingContent = {
             // the icon alone says nothing, so talkback hears which shortcut it removes
             IconButton(onClick = { confirming = true }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
-                Icon(Icons.Outlined.Delete, contentDescription = null)
+                Icon(SparkSymbols.Delete, contentDescription = null)
             }
         },
     ) { Text(name) }

@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -16,11 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AspectRatio
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -136,12 +132,12 @@ internal fun WidgetTileView(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
             actions = buildList {
-                add(MenuAction(resize, Icons.Outlined.AspectRatio) { onResize(widget) })
-                add(MenuAction(options, Icons.Outlined.Tune) { editingOptions = true })
+                add(MenuAction(resize, SparkSymbols.AspectRatio) { onResize(widget) })
+                add(MenuAction(options, SparkSymbols.Tune) { editingOptions = true })
                 if (widget.provider?.reconfigurable == true) {
-                    add(MenuAction(reconfigure, Icons.Outlined.Settings) { viewModel.reconfigureWidget(widget.appWidgetId, binder) })
+                    add(MenuAction(reconfigure, SparkSymbols.Settings) { viewModel.reconfigureWidget(widget.appWidgetId, binder) })
                 }
-                add(MenuAction(remove, Icons.Outlined.Close, MenuGroup.Destructive) { viewModel.remove(widget.itemId) })
+                add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(widget.itemId) })
             },
         )
     }

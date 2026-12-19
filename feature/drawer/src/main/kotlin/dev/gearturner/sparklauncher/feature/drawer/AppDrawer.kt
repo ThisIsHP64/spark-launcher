@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import dev.gearturner.sparklauncher.core.design.SparkSearchFieldHeight
@@ -45,8 +46,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -65,7 +64,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -93,14 +91,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gearturner.sparklauncher.core.data.AddResult
-import androidx.compose.material.icons.outlined.AddHome
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SwipeVertical
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.Widgets
 import dev.gearturner.sparklauncher.core.ui.LocalDrawer
 import dev.gearturner.sparklauncher.core.ui.LocalWidgetPicker
 import androidx.compose.ui.focus.FocusRequester
@@ -133,7 +123,6 @@ import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 private val SearchBarInset = 16.dp
 private val DrawerCellPadding = 8.dp
 private val TopHitInset = 4.dp
-private val TopHitCorner = 24.dp
 private val ProfileToggleHeight = 48.dp
 
 // separate rounded rectangles with one fixed shape, like the quick settings tiles, so only color marks the selection
@@ -401,8 +390,8 @@ private fun ProfileTabs(pagerState: PagerState, onSelect: (Int) -> Unit) {
     ) {
         DrawerTab.entries.forEachIndexed { index, tab ->
             val (label, icon) = when (tab) {
-                DrawerTab.PERSONAL -> R.string.drawer_tab_personal to Icons.Outlined.Person
-                DrawerTab.WORK -> R.string.drawer_tab_work to Icons.Outlined.WorkOutline
+                DrawerTab.PERSONAL -> R.string.drawer_tab_personal to SparkSymbols.Person
+                DrawerTab.WORK -> R.string.drawer_tab_work to SparkSymbols.Work
             }
             ProfileTile(
                 label = stringResource(label),
@@ -543,7 +532,7 @@ private fun DrawerItem(
     val plate = if (topHit) {
         Modifier
             .padding(TopHitInset)
-            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(TopHitCorner))
+            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.largeIncreased)
             .padding(vertical = DrawerCellPadding - TopHitInset)
     } else {
         Modifier.padding(vertical = DrawerCellPadding)
@@ -638,22 +627,22 @@ private fun drawerItemActions(
     val picker = LocalWidgetPicker.current
     val drawer = LocalDrawer.current
     return buildList {
-        add(MenuAction(addToHome, Icons.Outlined.AddHome) { viewModel.addToHome(app) })
+        add(MenuAction(addToHome, SparkSymbols.AddHome) { viewModel.addToHome(app) })
         if (picker != null && viewModel.hasWidgets(app)) {
             add(
-                MenuAction(widgets, Icons.Outlined.Widgets) {
+                MenuAction(widgets, SparkSymbols.Widgets) {
                     drawer?.close()
                     picker.open(app.key.packageName)
                 },
             )
         }
-        add(MenuAction(appInfo, Icons.Outlined.Info) { viewModel.openAppInfo(app, anchor.request()) })
-        add(MenuAction(rename, Icons.Outlined.Edit, onClick = onRename))
-        if (viewModel.canChangeIcon(entry)) add(MenuAction(changeIcon, Icons.Outlined.Image, onClick = onChangeIcon))
-        add(MenuAction(swipeActions, Icons.Outlined.SwipeVertical, onClick = onSwipeActions))
-        add(MenuAction(hide, Icons.Outlined.VisibilityOff) { viewModel.setHidden(app, true) })
+        add(MenuAction(appInfo, SparkSymbols.Info) { viewModel.openAppInfo(app, anchor.request()) })
+        add(MenuAction(rename, SparkSymbols.Edit, onClick = onRename))
+        if (viewModel.canChangeIcon(entry)) add(MenuAction(changeIcon, SparkSymbols.Image, onClick = onChangeIcon))
+        add(MenuAction(swipeActions, SparkSymbols.SwipeVertical, onClick = onSwipeActions))
+        add(MenuAction(hide, SparkSymbols.VisibilityOff) { viewModel.setHidden(app, true) })
         if (viewModel.canUninstall(app)) {
-            add(MenuAction(uninstall, Icons.Outlined.Delete, MenuGroup.Destructive) { viewModel.uninstall(app) })
+            add(MenuAction(uninstall, SparkSymbols.Delete, MenuGroup.Destructive) { viewModel.uninstall(app) })
         }
     }
 }

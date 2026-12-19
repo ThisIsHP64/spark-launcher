@@ -1,12 +1,12 @@
 package dev.gearturner.sparklauncher.core.ui
 
+import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import dev.gearturner.sparklauncher.core.design.SparkSearchField
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import dev.gearturner.sparklauncher.core.design.steadyShapes
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ListItemDefaults
 import dev.gearturner.sparklauncher.core.design.SparkTokens
 import androidx.compose.material3.SegmentedListItem
@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,7 +99,7 @@ fun IconPickerDialog(
                 ) {
                     if (pack != null) {
                         IconButton(onClick = { pack = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_icon_picker_back))
+                            Icon(SparkSymbols.ArrowBack, contentDescription = stringResource(R.string.ui_icon_picker_back))
                         }
                     }
                     Text(
@@ -157,7 +155,7 @@ private fun PackList(
                     colors = ListItemDefaults.segmentedColors(containerColor = SparkTokens.RowColor),
                     // the list lays rows out with no gap, so each row carries half of the group's gap on either side
                     modifier = Modifier.padding(horizontal = DialogInset, vertical = ListItemDefaults.SegmentedGap / 2),
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    trailingContent = { Icon(SparkSymbols.ChevronRight, contentDescription = null) },
                 ) {
                     Text(pack.label)
                 }
