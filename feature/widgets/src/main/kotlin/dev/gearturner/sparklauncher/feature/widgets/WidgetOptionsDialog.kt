@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -99,10 +100,21 @@ private fun ToggleRow(label: String, checked: Boolean, index: Int, onChange: (Bo
 
 @Composable
 private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, index: Int, onChange: (Float) -> Unit) {
+    // made once per dialog: this slider is the only thing that moves the value while it is open, and
+    // keying on the value would rebuild the state on every frame of a drag
+    val state = remember { SliderState(value = value, trackRange = range) }
     SegmentedListItem(
         shapes = steadyShapes(index, ROW_COUNT),
         colors = rowColors(),
-        supportingContent = { Slider(value = value, onValueChange = onChange, valueRange = range) },
+        supportingContent = {
+            Slider(
+                state = state,
+                onValueChange = {
+                    state.value = it
+                    onChange(it)
+                },
+            )
+        },
     ) {
         Text(label)
     }
