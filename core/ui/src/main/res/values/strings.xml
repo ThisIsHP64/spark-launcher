@@ -31,4 +31,8 @@
     <string name="ui_unpause_title">Unpause work apps?</string>
     <string name="ui_unpause_body">Your work apps, notifications, and work profile data come back while work apps are on.</string>
     <string name="ui_unpause">Unpause</string>
+    <plurals name="ui_notification_count">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
 </resources>

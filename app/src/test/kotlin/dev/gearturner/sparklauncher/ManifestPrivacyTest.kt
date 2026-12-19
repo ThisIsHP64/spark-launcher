@@ -70,6 +70,21 @@ class ManifestPrivacyTest {
     }
 
     @Test
+    fun webSearchIsOnlyAVisibilityQueryAndAddsNoPermission() {
+        findMergedManifests().forEach { manifest ->
+            val queried = parse(manifest).getElementsByTagName("queries").let { list ->
+                (0 until list.length).flatMap { i ->
+                    val actions = (list.item(i) as org.w3c.dom.Element).getElementsByTagName("action")
+                    (0 until actions.length).map { (actions.item(it) as org.w3c.dom.Element).getAttribute("android:name") }
+                }
+            }
+            assertTrue("android.intent.action.WEB_SEARCH" in queried)
+            // spark hands the query to another app; it never needs a way to send it anywhere itself
+            assertFalse("android.permission.INTERNET" in readRequestedPermissions(manifest))
+        }
+    }
+
+    @Test
     fun privateSpaceUsesOnlyTheNormalHiddenProfilesPermission() {
         findMergedManifests().forEach { manifest ->
             val requested = readRequestedPermissions(manifest)

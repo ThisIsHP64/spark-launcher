@@ -88,9 +88,10 @@ internal fun WidgetTileView(
     LaunchedEffect(anchor.hidden) {
         if (anchor.hidden && !live.isReleased) snapshot.value = live.toImageBitmap()
     }
-    val dragHandler = remember(controller, payload) {
+    val lock = LocalHomeLock.current
+    val dragHandler = remember(controller, payload, lock) {
         controller?.let {
-            itemDragHandler(it, anchor, payload, DragOrigin.Home, closeMenu = { menuOpen = false }) {
+            itemDragHandler(it, anchor, payload, DragOrigin.Home, lock, closeMenu = { menuOpen = false }) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     if (!live.isReleased) {
                         drawLayer(live)
@@ -132,12 +133,12 @@ internal fun WidgetTileView(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
             actions = buildList {
-                add(MenuAction(resize, SparkSymbols.AspectRatio) { onResize(widget) })
+                if (!lock.locked) add(MenuAction(resize, SparkSymbols.AspectRatio) { onResize(widget) })
                 add(MenuAction(options, SparkSymbols.Tune) { editingOptions = true })
                 if (widget.provider?.reconfigurable == true) {
                     add(MenuAction(reconfigure, SparkSymbols.Settings) { viewModel.reconfigureWidget(widget.appWidgetId, binder) })
                 }
-                add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(widget.itemId) })
+                if (!lock.locked) add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(widget.itemId) })
             },
         )
     }

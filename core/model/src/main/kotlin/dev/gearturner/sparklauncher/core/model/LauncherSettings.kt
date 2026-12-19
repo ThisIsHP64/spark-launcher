@@ -103,9 +103,15 @@ data class LauncherSettings(
     val subgridPositioning: Boolean = false,
     /** a dot on apps with notifications; needs notification access, granted in system settings */
     val notificationDots: Boolean = true,
+    /** shows how many notifications in place of the plain dot; only matters while dots are on */
+    val notificationCounts: Boolean = false,
     val showDrawerLabels: Boolean = true,
     /** splits the drawer into personal and work tabs; only matters while a work profile exists */
     val drawerProfileTabs: Boolean = true,
+    /** a letter strip along the drawer's edge for jumping through the alphabetical list */
+    val drawerFastScroller: Boolean = true,
+    /** stops moving, adding, removing, and resizing on home and the dock, so a stray drag changes nothing */
+    val homeLocked: Boolean = false,
     /** long names wrap onto a second line instead of being cut off */
     val labelLines: Int = 1,
     val iconShape: IconShape = IconShape.CIRCLE,
@@ -129,6 +135,8 @@ data class LauncherSettings(
     val searchContacts: Boolean = false,
     val searchShortcuts: Boolean = true,
     val searchSettings: Boolean = true,
+    /** a row that hands the query to the user's own search app; nothing leaves spark until it is tapped */
+    val searchWeb: Boolean = true,
 ) {
     /** clamps values a hand-edited or imported file could push out of the supported range */
     fun sanitized(): LauncherSettings = copy(

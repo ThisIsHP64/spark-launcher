@@ -113,6 +113,9 @@ data class FolderTile(
     val name: String?,
     override val placement: CellPlacement,
     val children: List<HomeCell>,
+    /** what a swipe on the folder opens, resolved like an app icon's so a target that is gone drops out */
+    val swipeUp: SwipeChoice? = null,
+    val swipeDown: SwipeChoice? = null,
 ) : HomeTile
 
 data class HomeUiState(
@@ -131,6 +134,9 @@ sealed interface HomeEvent {
     data object ProfileChangeFailed : HomeEvent
     data class ShortcutAdded(val result: AddResult) : HomeEvent
     data object DropRefused : HomeEvent
+
+    /** a change to the layout was asked for while home is locked */
+    data object HomeLocked : HomeEvent
     data object SwipeNotSaved : HomeEvent
 }
 
@@ -189,6 +195,26 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { applyDefaultLayoutOnce() }
     }
 
+    /** locks or unlocks the home layout; read back from settings so every surface follows at once */
+    fun setHomeLocked(locked: Boolean) {
+        viewModelScope.launch { settingsRepository.update { it.copy(homeLocked = locked) } }
+    }
+
+    /** tells the user why a drag or edit did nothing, for a drag that starts on a locked home */
+    fun reportLocked() {
+        events.trySend(HomeEvent.HomeLocked)
+    }
+
+    /**
+     * true when home is locked, after telling the user so. read from storage rather than the ui
+     * state, which only updates while home is on screen, so a change from settings is never missed.
+     */
+    private suspend fun refusedWhileLocked(): Boolean {
+        if (!settingsRepository.current().homeLocked) return false
+        events.send(HomeEvent.HomeLocked)
+        return true
+    }
+
     /** unpauses the work profile from a paused app's prompt; home redraws once the system reports it */
     fun unpauseWork() {
         val work = profiles.profiles.value.ofKind(ProfileKind.WORK) ?: return
@@ -235,6 +261,13 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** a folder's swipes change what it does rather than where it is, so they stay open on a locked home */
+    fun setFolderSwipe(folderId: Long, direction: SwipeDirection, target: SwipeTarget?) {
+        viewModelScope.launch {
+            if (!shortcutPlacement.bindFolderSwipe(folderId, direction, target)) events.trySend(HomeEvent.SwipeNotSaved)
+        }
+    }
+
     fun launchShortcut(shortcut: AppShortcut, request: LaunchRequest) {
         if (shortcuts.launch(shortcut.key, request) is LaunchResult.Failed) {
             events.trySend(HomeEvent.LaunchFailed(shortcut.shortLabel))
@@ -251,6 +284,7 @@ class HomeViewModel @Inject constructor(
 
     fun pinShortcut(shortcut: AppShortcut, owner: AppKey) {
         viewModelScope.launch {
+            if (refusedWhileLocked()) return@launch
             val grid = currentGrid()
             val result = shortcutPlacement.addToHome(shortcut, owner, grid.homeColumns, grid.homeRows)
             events.send(HomeEvent.ShortcutAdded(result))
@@ -263,6 +297,7 @@ class HomeViewModel @Inject constructor(
     fun dropIntoFolder(dragged: Dragged, folderId: Long, rank: Int, onSettled: () -> Unit) {
         viewModelScope.launch {
             try {
+                if (refusedWhileLocked()) return@launch
                 val placed = writeThenAwaitLayout { workspace.dropIntoFolder(dragged, folderId, rank) }
                 if (placed) clearHomeRemoved(dragged) else events.send(HomeEvent.DropRefused)
             } finally {
@@ -278,7 +313,10 @@ class HomeViewModel @Inject constructor(
     }
 
     fun reorderInFolder(itemId: Long, toRank: Int) {
-        viewModelScope.launch { workspace.reorderInFolder(itemId, toRank) }
+        viewModelScope.launch {
+            if (refusedWhileLocked()) return@launch
+            workspace.reorderInFolder(itemId, toRank)
+        }
     }
 
     fun rename(itemId: Long, title: String?) {
@@ -300,6 +338,7 @@ class HomeViewModel @Inject constructor(
      */
     fun remove(itemId: Long) {
         viewModelScope.launch {
+            if (refusedWhileLocked()) return@launch
             val item = latestItems.firstOrNull { it.id == itemId }
             val app = item?.app
             if (settingsRepository.current().homeMode == HomeMode.HOME_ONLY && item?.type == ItemType.APP && app != null) {
@@ -336,6 +375,7 @@ class HomeViewModel @Inject constructor(
     fun drop(dragged: Dragged, target: DropTarget, onSettled: () -> Unit) {
         viewModelScope.launch {
             try {
+                if (refusedWhileLocked()) return@launch
                 val grid = currentGrid()
                 val plan = writeThenAwaitLayout(changed = { it != DropPlan.Reject && it != DropPlan.NoChange }) {
                     workspace.drop(dragged, target, grid.homeColumns, grid.homeRows, grid.dockSlots)
@@ -376,6 +416,7 @@ class HomeViewModel @Inject constructor(
      */
     fun moveBy(itemId: Long, dx: Int, dy: Int, dPage: Int) {
         viewModelScope.launch {
+            if (refusedWhileLocked()) return@launch
             val item = existing(itemId)?.takeIf { it.container == Container.Desktop } ?: return@launch
             val p = item.placement
             val page = p.page + dPage
@@ -436,6 +477,7 @@ class HomeViewModel @Inject constructor(
     fun placeWidget(providerKey: AppKey, span: Span, target: DropTarget, binder: WidgetBinder?, onSettled: () -> Unit) {
         viewModelScope.launch {
             try {
+                if (refusedWhileLocked()) return@launch
                 val provider = widgets.provider(providerKey)
                 val grid = currentGrid()
                 val probe = Dragged.NewWidget(providerKey, NO_WIDGET_ID, span)
@@ -466,6 +508,7 @@ class HomeViewModel @Inject constructor(
     /** tapping a widget in the picker puts it in the first spot it fits; [cells] is its size in whole cells */
     fun addWidget(providerKey: AppKey, cells: Span, binder: WidgetBinder?) {
         viewModelScope.launch {
+            if (refusedWhileLocked()) return@launch
             val grid = currentGrid()
             val span = Span(cells.x * SUBGRID, cells.y * SUBGRID)
             val spot = workspace.firstFreeDesktopSpot(span.x, span.y, grid.homeColumns, grid.homeRows)
@@ -479,6 +522,7 @@ class HomeViewModel @Inject constructor(
 
     fun resizeWidget(itemId: Long, placement: CellPlacement) {
         viewModelScope.launch {
+            if (refusedWhileLocked()) return@launch
             val grid = currentGrid()
             if (!workspace.resize(itemId, placement, grid.homeColumns, grid.homeRows)) {
                 events.send(HomeEvent.DropRefused)
@@ -576,7 +620,14 @@ internal fun buildState(
             .mapNotNull { it.toCell() }
         // a folder whose apps are all unavailable has nothing to show or open
         if (children.isEmpty()) return null
-        return FolderTile(id, customTitle, placement, children)
+        return FolderTile(
+            id,
+            customTitle,
+            placement,
+            children,
+            swipeUp = resolveSwipe(swipeUp, byKey, appOverrides, pinned),
+            swipeDown = resolveSwipe(swipeDown, byKey, appOverrides, pinned),
+        )
     }
     val desktop = items.filter { it.container == Container.Desktop }
         // placements are in half cells, so the grid is measured in those too

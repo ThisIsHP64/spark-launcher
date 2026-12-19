@@ -13,8 +13,9 @@ import dev.gearturner.sparklauncher.core.apps.badgeable
 import javax.inject.Inject
 
 /**
- * tells the launcher which apps have notifications so their icons can show a dot. it reads only
- * each notification's flags, channel, and owner; titles, text, and extras are never looked at or kept.
+ * tells the launcher which apps have notifications so their icons can show a dot or a count. it
+ * reads only each notification's flags, channel, owner, and count; titles, text, and extras are
+ * never looked at or kept.
  */
 @AndroidEntryPoint
 class SparkNotificationListener : NotificationListenerService() {
@@ -29,7 +30,7 @@ class SparkNotificationListener : NotificationListenerService() {
     override fun onListenerDisconnected() = dots.clear()
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
-        dots.posted(sbn.key, dotFor(sbn, rankingMap))
+        dots.posted(sbn.key, dotFor(sbn, rankingMap), sbn.notification.number)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap) {
@@ -49,7 +50,11 @@ class SparkNotificationListener : NotificationListenerService() {
             dots.clear()
             return
         }
-        dots.replaceAll(active.mapNotNull { sbn -> dotFor(sbn, ranking)?.let { sbn.key to it } }.toMap())
+        val counted = active.mapNotNull { sbn -> dotFor(sbn, ranking)?.let { sbn to it } }
+        dots.replaceAll(
+            counted.associate { (sbn, dot) -> sbn.key to dot },
+            counted.associate { (sbn, _) -> sbn.key to sbn.notification.number },
+        )
     }
 
     private fun dotFor(sbn: StatusBarNotification, rankingMap: RankingMap): DotKey? {

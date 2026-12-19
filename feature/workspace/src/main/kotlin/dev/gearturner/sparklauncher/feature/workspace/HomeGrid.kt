@@ -4,6 +4,7 @@ import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import dev.gearturner.sparklauncher.core.apps.DotKey
 import dev.gearturner.sparklauncher.core.apps.dotKey
+import dev.gearturner.sparklauncher.core.ui.LocalNotificationCounts
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 import dev.gearturner.sparklauncher.core.ui.fallbackDotColor
 
@@ -11,6 +12,7 @@ import dev.gearturner.sparklauncher.core.model.SUBGRID
 import dev.gearturner.sparklauncher.core.model.CellPlacement
 
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
@@ -228,7 +230,8 @@ private fun HomeTileView(
         scaleY = scale
     }
     // dragging is the only other way to move things, so talkback gets single step moves instead
-    val moves = if (registryPage == HomeIconRegistry.DOCK_PAGE) emptyList() else moveActions(tile.itemId, viewModel)
+    val locked = LocalHomeLock.current.locked
+    val moves = if (registryPage == HomeIconRegistry.DOCK_PAGE || locked) emptyList() else moveActions(tile.itemId, viewModel)
     when (tile) {
         is HomeCell -> HomeItem(tile, registryPage, iconSize, labelStyle, DragOrigin.Home, viewModel, lifted, moves)
         is FolderTile -> FolderTileView(tile, iconSize, labelStyle, viewModel, onOpenFolder, lifted, moves)
@@ -238,6 +241,12 @@ private fun HomeTileView(
 
 /** the item a dragged app is hovering over and would join, or null */
 internal val LocalDropHover = compositionLocalOf<Long?> { null }
+
+/** whether home's layout is locked, and what to do when a drag tries to start anyway */
+@Immutable
+internal data class HomeLock(val locked: Boolean, val onRefused: () -> Unit)
+
+internal val LocalHomeLock = compositionLocalOf { HomeLock(locked = false, onRefused = {}) }
 
 private const val DROP_TARGET_SCALE = 1.15f
 
@@ -288,9 +297,10 @@ internal fun HomeItem(
         entry?.second?.let { run -> CustomAccessibilityAction(entry.first) { run(); true } }
     }
     val controller = LocalDragController.current
+    val lock = LocalHomeLock.current
     val payload = DragPayload.Existing(cell.itemId, cell.app.key, viewModel.canUninstall(cell))
-    val dragHandler = remember(controller, payload, origin, cell.title) {
-        controller?.let { itemDragHandler(it, anchor, payload, origin, closeMenu = { menuOpen = false }, label = cell.title) }
+    val dragHandler = remember(controller, payload, origin, cell.title, lock) {
+        controller?.let { itemDragHandler(it, anchor, payload, origin, lock, closeMenu = { menuOpen = false }, label = cell.title) }
     }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         AppIcon(
@@ -315,7 +325,7 @@ internal fun HomeItem(
             owner = cell.app.key,
             loadShortcuts = { viewModel.menuShortcuts(cell) },
             onShortcutClick = { viewModel.launchShortcut(it, anchor.request()) },
-            onPinShortcut = { viewModel.pinShortcut(it, cell.app.key) },
+            onPinShortcut = if (lock.locked) null else { shortcut -> viewModel.pinShortcut(shortcut, cell.app.key) },
             actions = actions,
         )
     }
@@ -382,21 +392,39 @@ private fun FolderTileView(
     accessibilityActions: List<CustomAccessibilityAction>,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var editingSwipes by remember { mutableStateOf(false) }
+    DismissOnStop {
+        menuOpen = false
+        editingSwipes = false
+    }
     val anchor = rememberLaunchAnchor()
     val controller = LocalDragController.current
+    val lock = LocalHomeLock.current
     val payload = DragPayload.Existing(folder.itemId, app = null, canUninstall = false)
+    val swipeUp = folder.swipeUp?.let { action -> { viewModel.launchSwipe(action, anchor.request()) } }
+    val swipeDown = folder.swipeDown?.let { action -> { viewModel.launchSwipe(action, anchor.request()) } }
+    // as on app icons, talkback cannot swipe on a tile, so each set swipe is offered as an action
+    val swipeLabels = listOf(
+        folder.swipeUp?.let { stringResource(R.string.workspace_a11y_swipe_up, it.label) to swipeUp },
+        folder.swipeDown?.let { stringResource(R.string.workspace_a11y_swipe_down, it.label) to swipeDown },
+    )
+    val allAccessibilityActions = accessibilityActions + swipeLabels.mapNotNull { entry ->
+        entry?.second?.let { run -> CustomAccessibilityAction(entry.first) { run(); true } }
+    }
     val currentFolder by rememberUpdatedState(folder)
     val name = folder.name ?: stringResource(R.string.workspace_folder_default_name)
     val dots = LocalNotificationDots.current
-    val dragHandler = remember(controller, payload, iconSize, name) {
+    val counts = LocalNotificationCounts.current
+    val dragHandler = remember(controller, payload, iconSize, name, lock) {
         controller?.let {
             // the lifted copy is the folder's own preview, so it still looks like this folder mid drag
-            itemDragHandler(it, anchor, payload, DragOrigin.Home, closeMenu = { menuOpen = false }, label = name) {
+            itemDragHandler(it, anchor, payload, DragOrigin.Home, lock, closeMenu = { menuOpen = false }, label = name) {
                 FolderPreview(currentFolder, iconSize)
             }
         }
     }
     val rename = stringResource(R.string.workspace_rename)
+    val swipeActions = stringResource(R.string.workspace_swipe_actions)
     val remove = stringResource(R.string.workspace_remove_folder)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         LauncherTile(
@@ -409,7 +437,11 @@ private fun FolderTileView(
             dragHandler = dragHandler,
             // a folder holds many apps with different colors, so its dot takes the theme color instead
             dotColor = fallbackDotColor().takeIf { folder.children.any { it.hasDot(dots) } },
-            accessibilityActions = accessibilityActions,
+            // a folder's count is everything its apps have, so a glance says how much waits inside
+            dotCount = folderDotCount(folder.children, dots, counts),
+            accessibilityActions = allAccessibilityActions,
+            swipeUp = swipeUp,
+            swipeDown = swipeDown,
         ) {
             FolderPreview(folder, iconSize)
         }
@@ -417,11 +449,24 @@ private fun FolderTileView(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
             iconBounds = anchor::boundsInRoot,
-            actions = listOf(
+            actions = buildList {
                 // renaming happens in the open folder's title, so the menu opens it ready to type
-                MenuAction(rename, SparkSymbols.Edit) { onOpenFolder(OpenFolder(folder.itemId, anchor.boundsInRoot(), editName = true)) },
-                MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(folder.itemId) },
-            ),
+                add(MenuAction(rename, SparkSymbols.Edit) { onOpenFolder(OpenFolder(folder.itemId, anchor.boundsInRoot(), editName = true)) })
+                add(MenuAction(swipeActions, SparkSymbols.SwipeVertical) { editingSwipes = true })
+                if (!lock.locked) add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(folder.itemId) })
+            },
+        )
+    }
+    if (editingSwipes) {
+        SwipeActionsDialog(
+            appLabel = name,
+            up = folder.swipeUp,
+            down = folder.swipeDown,
+            apps = remember { viewModel.swipeApps() },
+            hasShortcutAccess = viewModel.hasShortcutAccess,
+            loadShortcuts = viewModel::swipeShortcuts,
+            onSet = { direction, target -> viewModel.setFolderSwipe(folder.itemId, direction, target) },
+            onDismiss = { editingSwipes = false },
         )
     }
 }
@@ -455,6 +500,16 @@ internal fun moveActions(itemId: Long, viewModel: HomeViewModel): List<CustomAcc
 private fun HomeCell.hasDot(dots: Set<DotKey>): Boolean = shortcut == null && app.key.dotKey in dots
 
 /**
+ * a folder's count is everything its apps have, so a glance says how much waits inside. an app in the
+ * folder twice counts once, and null keeps the plain dot while counts are off or nothing is waiting.
+ */
+internal fun folderDotCount(children: List<HomeCell>, dots: Set<DotKey>, counts: Map<DotKey, Int>?): Int? {
+    if (counts == null) return null
+    val total = children.filter { it.hasDot(dots) }.map { it.app.key.dotKey }.distinct().sumOf { counts[it] ?: 0 }
+    return total.takeIf { it > 0 }
+}
+
+/**
  * turns a long press drag into a shared drag session. the source icon hides while its copy
  * follows the finger and comes back once the drop has been written or refused.
  */
@@ -463,12 +518,21 @@ internal fun itemDragHandler(
     anchor: LaunchAnchor,
     payload: DragPayload,
     origin: DragOrigin,
+    lock: HomeLock,
     closeMenu: () -> Unit,
     label: String? = null,
     preview: (@Composable () -> Unit)? = null,
 ): IconDragHandler = object : IconDragHandler {
+    // a drag refused by the lock still gets its move and end callbacks, which then have nothing to do
+    private var refused = false
+
     override fun onDragStart(fingerInRoot: Offset, iconBoundsInRoot: Rect) {
         closeMenu()
+        if (lock.locked) {
+            refused = true
+            lock.onRefused()
+            return
+        }
         anchor.hidden = true
         controller.start(
             DragSession(
@@ -484,11 +548,19 @@ internal fun itemDragHandler(
         )
     }
 
-    override fun onDragMove(fingerInRoot: Offset) = controller.move(fingerInRoot)
+    override fun onDragMove(fingerInRoot: Offset) {
+        if (!refused) controller.move(fingerInRoot)
+    }
 
-    override fun onDragEnd() = controller.drop { anchor.hidden = false }
+    override fun onDragEnd() {
+        if (refused) refused = false else controller.drop { anchor.hidden = false }
+    }
 
     override fun onDragCancel() {
+        if (refused) {
+            refused = false
+            return
+        }
         controller.cancel()
         anchor.hidden = false
     }
@@ -512,16 +584,18 @@ private fun homeItemActions(
     val swipeActions = stringResource(R.string.workspace_swipe_actions)
     val widgets = stringResource(R.string.workspace_widgets)
     val picker = LocalWidgetPicker.current
+    // a locked home keeps everything that changes how an item behaves, and drops what adds or removes one
+    val locked = LocalHomeLock.current.locked
     return buildList {
         add(MenuAction(appInfo, SparkSymbols.Info) { viewModel.openAppInfo(cell, anchor.request()) })
-        if (picker != null && cell.shortcut == null && viewModel.hasWidgets(cell.app.key.packageName)) {
+        if (!locked && picker != null && cell.shortcut == null && viewModel.hasWidgets(cell.app.key.packageName)) {
             add(MenuAction(widgets, SparkSymbols.Widgets) { picker.open(cell.app.key.packageName) })
         }
         add(MenuAction(rename, SparkSymbols.Edit, onClick = onRename))
         if (cell.shortcut == null && viewModel.canChangeIcon(cell.app.key)) add(MenuAction(changeIcon, SparkSymbols.Image, onClick = onChangeIcon))
         if (cell.shortcut == null) add(MenuAction(swipeActions, SparkSymbols.SwipeVertical, onClick = onSwipeActions))
         if (viewModel.canHide(cell)) add(MenuAction(hide, SparkSymbols.VisibilityOff) { viewModel.hide(cell) })
-        add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(cell.itemId) })
+        if (!locked) add(MenuAction(remove, SparkSymbols.Close, MenuGroup.Destructive) { viewModel.remove(cell.itemId) })
         if (viewModel.canUninstall(cell)) {
             add(MenuAction(uninstall, SparkSymbols.Delete, MenuGroup.Destructive) { viewModel.uninstall(cell.app.key) })
         }

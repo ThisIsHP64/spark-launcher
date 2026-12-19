@@ -265,7 +265,9 @@ fun HomeScreen(
     val openDrawerLabel = stringResource(R.string.workspace_a11y_open_drawer)
     val widgetsLabel = stringResource(R.string.workspace_widgets)
     val settingsLabel = stringResource(R.string.workspace_a11y_settings)
-    val homeActions = remember(drawer, picker, onOpenSettings, openDrawerLabel, widgetsLabel, settingsLabel) {
+    val locked = state.settings.homeLocked
+    val lockLabel = stringResource(if (locked) R.string.workspace_unlock_home else R.string.workspace_lock_home)
+    val homeActions = remember(drawer, picker, onOpenSettings, openDrawerLabel, widgetsLabel, settingsLabel, locked, lockLabel) {
         buildList {
             add(
                 CustomAccessibilityAction(openDrawerLabel) {
@@ -273,7 +275,7 @@ fun HomeScreen(
                     true
                 },
             )
-            picker?.let { pickerController ->
+            picker?.takeIf { !locked }?.let { pickerController ->
                 add(
                     CustomAccessibilityAction(widgetsLabel) {
                         pickerController.open()
@@ -282,11 +284,24 @@ fun HomeScreen(
                 )
             }
             add(
+                CustomAccessibilityAction(lockLabel) {
+                    viewModel.setHomeLocked(!locked)
+                    true
+                },
+            )
+            add(
                 CustomAccessibilityAction(settingsLabel) {
                     onOpenSettings()
                     true
                 },
             )
+        }
+    }
+    // a refused drag says why with the same reject feel as a refused drop
+    val homeLock = remember(locked, viewModel, haptics) {
+        HomeLock(locked) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            viewModel.reportLocked()
         }
     }
     // lets an icon with a swipe action tell the swipe detector below which directions it owns
@@ -299,6 +314,7 @@ fun HomeScreen(
         CompositionLocalProvider(
             LocalDropHover provides hoverTarget?.itemId,
             LocalIconSwipeClaim provides iconSwipeClaim,
+            LocalHomeLock provides homeLock,
         ) {
             Column(
                 modifier = Modifier
@@ -420,6 +436,11 @@ fun HomeScreen(
             onDismiss = { emptyMenuAt = null },
             onWidgets = { picker?.open() },
             onSettings = onOpenSettings,
+            locked = locked,
+            onLockChange = { lock ->
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                viewModel.setHomeLocked(lock)
+            },
         )
         val request = openFolder
         val folderTile = request?.let { open ->
@@ -484,14 +505,24 @@ private fun handleDrop(
 
 /** the menu for a long press on empty home space, placed where the finger was */
 @Composable
-private fun EmptySpaceMenu(at: Offset?, onDismiss: () -> Unit, onWidgets: () -> Unit, onSettings: () -> Unit) {
+private fun EmptySpaceMenu(
+    at: Offset?,
+    onDismiss: () -> Unit,
+    onWidgets: () -> Unit,
+    onSettings: () -> Unit,
+    locked: Boolean,
+    onLockChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val wallpaperTitle = stringResource(R.string.workspace_wallpaper)
     // the menu animates out after it is dismissed, so it keeps its last spot instead of jumping to the corner
     var anchor by remember { mutableStateOf(Offset.Zero) }
     if (at != null) anchor = at
-    val actions = listOf(
-        MenuAction(stringResource(R.string.workspace_widgets), SparkSymbols.Widgets, onClick = onWidgets),
+    val widgetsTitle = stringResource(R.string.workspace_widgets)
+    val lockTitle = stringResource(if (locked) R.string.workspace_unlock_home else R.string.workspace_lock_home)
+    val actions = listOfNotNull(
+        // adding a widget changes the layout, so a locked home leaves it out until unlocked
+        MenuAction(widgetsTitle, SparkSymbols.Widgets, onClick = onWidgets).takeIf { !locked },
         MenuAction(wallpaperTitle, SparkSymbols.Wallpaper) {
             try {
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), wallpaperTitle))
@@ -500,6 +531,7 @@ private fun EmptySpaceMenu(at: Offset?, onDismiss: () -> Unit, onWidgets: () -> 
                 Toast.makeText(context, R.string.workspace_no_wallpaper_app, Toast.LENGTH_SHORT).show()
             }
         },
+        MenuAction(lockTitle, if (locked) SparkSymbols.LockOpen else SparkSymbols.Lock) { onLockChange(!locked) },
         MenuAction(stringResource(R.string.workspace_settings), SparkSymbols.Settings, onClick = onSettings),
     )
     Box(
@@ -552,6 +584,7 @@ private fun HomeEvents(viewModel: HomeViewModel) {
                     },
                 )
                 HomeEvent.DropRefused -> resources.getString(R.string.workspace_drop_refused)
+                HomeEvent.HomeLocked -> resources.getString(R.string.workspace_home_locked)
                 HomeEvent.SwipeNotSaved -> resources.getString(R.string.workspace_swipe_not_saved)
                 HomeEvent.ProfileChangeFailed -> resources.getString(R.string.workspace_profile_change_failed)
             }

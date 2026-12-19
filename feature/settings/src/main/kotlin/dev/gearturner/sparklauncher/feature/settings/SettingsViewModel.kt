@@ -133,8 +133,13 @@ class SettingsViewModel @Inject constructor(
         workspace.placedShortcutKeys,
         overrides.overrides,
         apps.apps.filterNotNull(),
-    ) { pinned, placed, appOverrides, installed ->
-        pinnedShortcutsOf(pinned, placed, appOverrides, installed, Collator.getInstance())
+        workspace.folderSwipeUses,
+    ) { pinned, placed, appOverrides, installed, folderSwipes ->
+        pinnedShortcutsOf(
+            pinned, placed, appOverrides, installed, Collator.getInstance(),
+            folderSwipes = folderSwipes,
+            unnamedFolder = context.getString(R.string.settings_pinned_unnamed_folder),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** the system only lists pinned shortcuts to the default home app, so an empty list may mean no access */

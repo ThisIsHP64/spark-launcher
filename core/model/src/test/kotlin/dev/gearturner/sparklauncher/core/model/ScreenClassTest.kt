@@ -17,6 +17,20 @@ class ScreenClassTest {
     }
 
     @Test
+    fun olderSettingsGetTheLockScrollerAndWebSearchDefaults() {
+        val decoded = json.decodeFromString(LauncherSettings.serializer(), """{"homeColumns":5}""")
+        assertEquals(false, decoded.homeLocked)
+        assertEquals(true, decoded.drawerFastScroller)
+        assertEquals(true, decoded.searchWeb)
+    }
+
+    @Test
+    fun olderSettingsKeepPlainDotsWithoutCounts() {
+        val decoded = json.decodeFromString(LauncherSettings.serializer(), """{"notificationDots":true}""")
+        assertEquals(false, decoded.notificationCounts)
+    }
+
+    @Test
     fun settingsWrittenBeforeScreenClassesKeepTheirGridAsTheCompactOne() {
         val old = """{"homeColumns":5,"homeRows":6,"dockSlots":3,"drawerColumns":5}"""
         val decoded = json.decodeFromString(LauncherSettings.serializer(), old)

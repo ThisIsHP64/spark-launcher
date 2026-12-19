@@ -47,7 +47,8 @@ class ShortcutPlacement @Inject constructor(
     }
 
     suspend fun releasePins(removed: List<WorkspaceItem>) {
-        removed.mapNotNull { it.shortcutKey }
+        // a removed folder lets go of the shortcuts its swipes opened as well as any it held
+        removed.flatMap { listOfNotNull(it.shortcutKey) + it.swipeShortcuts }
             .map { it.packageName to it.userSerial }
             .distinct()
             .forEach { (packageName, serial) -> syncPins(packageName, serial) }
@@ -73,6 +74,27 @@ class ShortcutPlacement @Inject constructor(
     }
 
     /**
+     * the folder version of [bindSwipe]: the shortcut is pinned before the folder stores it, and the
+     * one it replaces is released only once the new target is saved
+     */
+    suspend fun bindFolderSwipe(folderId: Long, direction: SwipeDirection, target: SwipeTarget?): Boolean {
+        val valid = target?.let { it.sanitized() ?: return false }
+        val previous = workspace.folderSwipe(folderId, direction)
+        if (valid is SwipeTarget.Shortcut) {
+            val key = valid.key
+            val pinned = shortcuts.setPinned(key.packageName, key.userSerial, heldIds(key.packageName, key.userSerial) + key.shortcutId)
+            if (!pinned) return false
+        }
+        if (!workspace.setFolderSwipe(folderId, direction, valid)) {
+            // the folder went away mid pick, so the pin just taken is given back
+            if (valid is SwipeTarget.Shortcut) syncPins(valid.key.packageName, valid.key.userSerial)
+            return false
+        }
+        if (previous is SwipeTarget.Shortcut && previous != valid) syncPins(previous.key.packageName, previous.key.userSerial)
+        return true
+    }
+
+    /**
      * deletes a pinned shortcut everywhere it is used and lets go of it. references go first, so a
      * crash midway leaves a harmless extra pin rather than a swipe or tile pointing at nothing. false
      * means the system refused the unpin, such as when spark is not the default home app.
@@ -83,9 +105,11 @@ class ShortcutPlacement @Inject constructor(
         return shortcuts.setPinned(key.packageName, key.userSerial, heldIds(key.packageName, key.userSerial))
     }
 
-    /** every shortcut id of a package that home or a swipe action still needs pinned */
+    /** every shortcut id of a package that home, an app's swipe, or a folder's swipe still needs pinned */
     private suspend fun heldIds(packageName: String, userSerial: Long): Set<String> =
-        workspace.pinnedShortcutIds(packageName, userSerial) + overrides.swipeShortcutIds(packageName, userSerial)
+        workspace.pinnedShortcutIds(packageName, userSerial) +
+            overrides.swipeShortcutIds(packageName, userSerial) +
+            workspace.folderSwipeShortcutIds(packageName, userSerial)
 
     private suspend fun syncPins(packageName: String, userSerial: Long) {
         shortcuts.setPinned(packageName, userSerial, heldIds(packageName, userSerial))

@@ -490,6 +490,13 @@ private fun LazyListScope.homePage(
                 summary = stringResource(R.string.settings_dots_summary),
                 checked = settings.notificationDots,
             ) { on -> viewModel.update { it.copy(notificationDots = on) } }
+            if (settings.notificationDots) {
+                toggle(
+                    title = stringResource(R.string.settings_dot_counts),
+                    summary = stringResource(R.string.settings_dot_counts_summary),
+                    checked = settings.notificationCounts,
+                ) { on -> viewModel.update { it.copy(notificationCounts = on) } }
+            }
             toggle(
                 title = stringResource(R.string.settings_page_indicator),
                 summary = stringResource(R.string.settings_page_indicator_summary),
@@ -664,6 +671,11 @@ private fun DrawerGridGroup(settings: LauncherSettings, viewModel: SettingsViewM
             summary = stringResource(R.string.settings_drawer_labels_summary),
             checked = settings.showDrawerLabels,
         ) { on -> viewModel.update { it.copy(showDrawerLabels = on) } }
+        toggle(
+            title = stringResource(R.string.settings_drawer_fast_scroller),
+            summary = stringResource(R.string.settings_drawer_fast_scroller_summary),
+            checked = settings.drawerFastScroller,
+        ) { on -> viewModel.update { it.copy(drawerFastScroller = on) } }
         if (hasWorkProfile) {
             toggle(
                 title = stringResource(R.string.settings_drawer_profile_tabs),

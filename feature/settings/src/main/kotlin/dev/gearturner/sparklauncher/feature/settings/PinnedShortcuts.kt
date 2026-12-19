@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.data.FolderSwipeUse
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
@@ -24,7 +25,7 @@ data class PinnedShortcut(
 
 /**
  * every shortcut spark has pinned, by owning app and then name. a shortcut counts as used when it is
- * a tile in either home layout or the target of an icon swipe; one that is neither is still listed,
+ * a tile in either home layout or the target of an icon or folder swipe; one that is neither is still listed,
  * since it stays pinned until deleted. shortcuts of hidden apps, and swipes owned by hidden apps, are
  * left out so this page never names an app the user hid.
  */
@@ -34,6 +35,8 @@ internal fun pinnedShortcutsOf(
     overrides: Map<AppKey, AppOverride>,
     installed: List<AppInfo>,
     collator: Collator,
+    folderSwipes: List<FolderSwipeUse> = emptyList(),
+    unnamedFolder: String = "",
 ): List<PinnedShortcut> {
     val labelOf = installed.associate { it.key to (overrides[it.key]?.customLabel ?: it.label) }
     val appLabelFor = { packageName: String, userSerial: Long ->
@@ -50,6 +53,10 @@ internal fun pinnedShortcutsOf(
             val target = override.swipeFor(direction) as? SwipeTarget.Shortcut ?: continue
             swipeUses.getOrPut(target.key) { mutableListOf() }.add(SwipeUse(ownerLabel, direction))
         }
+    }
+    // a folder is named like its tile, so an unnamed one uses the same default the home screen shows
+    for (use in folderSwipes) {
+        swipeUses.getOrPut(use.shortcut) { mutableListOf() }.add(SwipeUse(use.folderName ?: unnamedFolder, use.direction))
     }
     return pinned.values
         .filterNot { (it.key.packageName to it.key.userSerial) in hiddenOwners }

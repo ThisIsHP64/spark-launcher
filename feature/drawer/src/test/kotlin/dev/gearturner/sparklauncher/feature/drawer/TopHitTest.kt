@@ -39,4 +39,23 @@ class TopHitTest {
     fun blankQueryHasNoTopHit() {
         assertNull(DrawerUiState(query = " ", entries = listOf(entry)).topHit)
     }
+
+    @Test
+    fun theWebIsTheTopHitOnlyWhenNothingElseMatched() {
+        val results = SearchResults(query = "weather", settings = listOf(setting))
+        assertEquals(TopHit.Setting(setting), topHitOf(emptyList(), results, webQuery = "weather"))
+        assertEquals(TopHit.Web("weather"), topHitOf(emptyList(), SearchResults(query = "weather"), webQuery = "weather"))
+    }
+
+    @Test
+    fun withoutTheWebRowNothingIsHandedOff() {
+        assertNull(topHitOf(emptyList(), SearchResults(query = "weather")))
+        assertNull(DrawerUiState(query = "weather", results = SearchResults(query = "weather"), webSearch = false).topHit)
+    }
+
+    @Test
+    fun theWebHitCarriesTheQueryWithoutItsSpaces() {
+        val state = DrawerUiState(query = "  weather ", results = SearchResults(query = "  weather "), webSearch = true)
+        assertEquals(TopHit.Web("weather"), state.topHit)
+    }
 }

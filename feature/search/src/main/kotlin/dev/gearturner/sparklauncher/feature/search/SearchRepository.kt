@@ -1,6 +1,7 @@
 package dev.gearturner.sparklauncher.feature.search
 
 import android.content.ActivityNotFoundException
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -145,6 +146,17 @@ class SearchRepository @Inject constructor(
     fun openContact(hit: ContactHit): Boolean = start(Intent(Intent.ACTION_VIEW, hit.lookupUri))
 
     fun openSetting(hit: SettingHit): Boolean = start(Intent(hit.action))
+
+    /**
+     * whether any app takes a web search, so the row is only offered when it leads somewhere. the
+     * manifest declares this one action, which is all spark can see; it learns nothing else about them.
+     */
+    fun canSearchWeb(): Boolean = context.packageManager.resolveActivity(webSearch(""), 0) != null
+
+    /** hands [query] to the user's own search app or browser; spark itself sends nothing anywhere */
+    fun searchWeb(query: String): Boolean = query.isNotBlank() && start(webSearch(query.trim()))
+
+    private fun webSearch(query: String): Intent = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
 
     private fun start(intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -89,6 +90,8 @@ data class DrawerUiState(
     val results: SearchResults = SearchResults(),
     /** columns of the screen class the drawer is on, since each class keeps its own grid */
     val columns: Int = settings.drawerColumns,
+    /** the search the web row shows: turned on, a query typed, and some app there to take it */
+    val webSearch: Boolean = false,
 ) {
     val hasTabs: Boolean get() = tabs.size > 1
 
@@ -114,7 +117,7 @@ data class DrawerUiState(
     val shownEntries: List<DrawerEntry> get() = entriesFor(tab)
 
     /** what the keyboard's go key opens, and so what the drawer highlights */
-    val topHit: TopHit? get() = if (query.isBlank()) null else topHitOf(shownEntries, results)
+    val topHit: TopHit? get() = if (query.isBlank()) null else topHitOf(shownEntries, results, query.trim().takeIf { webSearch })
 }
 
 /** the single result enter opens: the best app, or when no app matches, the first other result */
@@ -123,14 +126,19 @@ sealed interface TopHit {
     data class Shortcut(val hit: ShortcutHit) : TopHit
     data class Contact(val hit: ContactHit) : TopHit
     data class Setting(val hit: SettingHit) : TopHit
+    data class Web(val query: String) : TopHit
 }
 
-/** follows the order the sections are drawn in, so the highlighted row is always the first one shown */
-internal fun topHitOf(entries: List<DrawerEntry>, results: SearchResults): TopHit? =
+/**
+ * follows the order the sections are drawn in, so the highlighted row is always the first one shown.
+ * [webQuery] is set when the web row shows; it comes last, so enter only leaves spark when nothing here matched.
+ */
+internal fun topHitOf(entries: List<DrawerEntry>, results: SearchResults, webQuery: String? = null): TopHit? =
     entries.firstOrNull()?.let(TopHit::App)
         ?: results.shortcuts.firstOrNull()?.let(TopHit::Shortcut)
         ?: results.contacts.firstOrNull()?.let(TopHit::Contact)
         ?: results.settings.firstOrNull()?.let(TopHit::Setting)
+        ?: webQuery?.let(TopHit::Web)
 
 sealed interface DrawerEvent {
     data class LaunchFailed(val label: String) : DrawerEvent
@@ -142,6 +150,12 @@ sealed interface DrawerEvent {
 
     /** a private space screen could not be opened */
     data object PrivateSpaceUnavailable : DrawerEvent
+
+    /** no app took the web search after all, such as one uninstalled since typing began */
+    data object WebSearchFailed : DrawerEvent
+
+    /** something was to be added to home while its layout is locked */
+    data object HomeLocked : DrawerEvent
 }
 
 @HiltViewModel
@@ -183,11 +197,17 @@ class DrawerViewModel @Inject constructor(
 
     private val results = search.results(query)
 
-    private val queryAndTab = combine(query, tab, ::Pair)
+    // checked once each time typing starts rather than per key, since an app that takes it rarely comes or goes mid search
+    private val webAvailable = query.map { it.isNotBlank() }
+        .distinctUntilChanged()
+        .map { typing -> typing && search.canSearchWeb() }
+        .flowOn(Dispatchers.IO)
+
+    private val queryAndTab = combine(query, tab, webAvailable, ::Triple)
 
     private val entriesAndProfiles = combine(sortedEntries, profiles.profiles, ::Pair)
 
-    val state: StateFlow<DrawerUiState> = combine(entriesAndProfiles, queryAndTab, settingsRepository.settings, results, screens.screenClass) { (sorted, states), (q, t), s, r, screenClass ->
+    val state: StateFlow<DrawerUiState> = combine(entriesAndProfiles, queryAndTab, settingsRepository.settings, results, screens.screenClass) { (sorted, states), (q, t, web), s, r, screenClass ->
         val work = states.ofKind(ProfileKind.WORK)
         val private = states.ofKind(ProfileKind.PRIVATE)
         val lists = profileLists(
@@ -210,6 +230,7 @@ class DrawerViewModel @Inject constructor(
             settings = s,
             results = if (r.query == q) r else SearchResults(),
             columns = s.grid(screenClass).drawerColumns,
+            webSearch = web && s.searchWeb && q.isNotBlank(),
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DrawerUiState())
@@ -263,7 +284,12 @@ class DrawerViewModel @Inject constructor(
             is TopHit.Shortcut -> openShortcut(hit.hit, LaunchRequest())
             is TopHit.Contact -> openContact(hit.hit)
             is TopHit.Setting -> openSetting(hit.hit)
+            is TopHit.Web -> searchWeb(hit.query)
         }
+    }
+
+    fun searchWeb(query: String) {
+        if (!search.searchWeb(query)) events.trySend(DrawerEvent.WebSearchFailed)
     }
 
     fun openShortcut(hit: ShortcutHit, request: LaunchRequest) {
@@ -318,6 +344,7 @@ class DrawerViewModel @Inject constructor(
     fun addToHome(app: AppInfo) {
         if (!app.canLeaveDrawer) return
         viewModelScope.launch {
+            if (refusedWhileHomeLocked()) return@launch
             val grid = settingsRepository.current().grid(screens.screenClass.value)
             val result = workspace.addAppToDesktop(app.key, grid.homeColumns, grid.homeRows)
             // an app added back to home is no longer one the user removed
@@ -329,10 +356,18 @@ class DrawerViewModel @Inject constructor(
     fun pinShortcut(shortcut: AppShortcut, owner: AppInfo) {
         if (!owner.canLeaveDrawer) return
         viewModelScope.launch {
+            if (refusedWhileHomeLocked()) return@launch
             val grid = settingsRepository.current().grid(screens.screenClass.value)
             val result = shortcutPlacement.addToHome(shortcut, owner.key, grid.homeColumns, grid.homeRows)
             events.send(DrawerEvent.AddedToHome(result))
         }
+    }
+
+    // read from storage so a lock set a moment ago on home is honoured here too
+    private suspend fun refusedWhileHomeLocked(): Boolean {
+        if (!settingsRepository.current().homeLocked) return false
+        events.send(DrawerEvent.HomeLocked)
+        return true
     }
 
     fun setHidden(app: AppInfo, hidden: Boolean) {

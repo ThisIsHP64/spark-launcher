@@ -21,20 +21,23 @@ import dev.gearturner.sparklauncher.core.ui.TilePadding
 internal class DrawerRhythm {
     private var lastBottom: Dp? = null
 
-    /** places the spacer for a piece starting [top] inside its edge and ending [bottom] inside it */
-    fun LazyGridScope.piece(key: String, top: Dp, bottom: Dp) {
+    /**
+     * places the spacer for a piece starting [top] inside its edge and ending [bottom] inside it, and
+     * returns how many grid items that took, so callers can tell where later items land
+     */
+    fun LazyGridScope.piece(key: String, top: Dp, bottom: Dp): Int {
         val gap = drawerGapBefore(lastBottom, top)
         lastBottom = bottom
-        if (gap > 0.dp) {
-            item(key = "gap_$key", span = { GridItemSpan(maxLineSpan) }, contentType = "gap") {
-                Spacer(Modifier.height(gap))
-            }
+        if (gap <= 0.dp) return 0
+        item(key = "gap_$key", span = { GridItemSpan(maxLineSpan) }, contentType = "gap") {
+            Spacer(Modifier.height(gap))
         }
+        return 1
     }
 
-    fun LazyGridScope.rows(key: String) = piece(key, RowEdge, RowEdge)
+    fun LazyGridScope.rows(key: String): Int = piece(key, RowEdge, RowEdge)
 
-    fun LazyGridScope.icons(key: String) = piece(key, IconCellEdge, IconCellEdge)
+    fun LazyGridScope.icons(key: String): Int = piece(key, IconCellEdge, IconCellEdge)
 }
 
 /**

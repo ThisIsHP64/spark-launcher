@@ -38,34 +38,52 @@ fun badgeable(facts: NotificationFacts): Boolean =
         !(facts.isOngoing && facts.channelId == NotificationChannel.DEFAULT_CHANNEL_ID)
 
 /**
- * which apps currently have a notification worth a dot. the listener service feeds it; only the
- * owning app and profile of each notification is kept, never its title, text, or anything else.
+ * which apps currently have a notification worth a dot, and how many. the listener service feeds
+ * it; only the owning app and profile of each notification and its count are kept, never its title,
+ * text, or anything else.
  */
 @Singleton
 class NotificationDots @Inject constructor(@ApplicationContext private val context: Context) {
 
-    // tracked per notification so dismissing one of several leaves the dot in place
+    // tracked per notification so dismissing one of several leaves the dot in place and lowers the count
     private val byNotification = HashMap<String, DotKey>()
+    private val countByNotification = HashMap<String, Int>()
     private val _dots = MutableStateFlow<Set<DotKey>>(emptySet())
     val dots: StateFlow<Set<DotKey>> = _dots.asStateFlow()
+    private val _counts = MutableStateFlow<Map<DotKey, Int>>(emptyMap())
 
-    /** everything active right now, as the listener sees it when it connects or rankings change */
+    /** how many notifications each app with a dot has, for showing a number in place of the plain dot */
+    val counts: StateFlow<Map<DotKey, Int>> = _counts.asStateFlow()
+
+    /**
+     * everything active right now, as the listener sees it when it connects or rankings change.
+     * [counts] holds each notification's own count where its app set one; any other counts as one.
+     */
     @Synchronized
-    fun replaceAll(active: Map<String, DotKey>) {
+    fun replaceAll(active: Map<String, DotKey>, counts: Map<String, Int> = emptyMap()) {
         byNotification.clear()
         byNotification.putAll(active)
+        countByNotification.clear()
+        active.keys.forEach { key -> countByNotification[key] = notificationCount(counts[key]) }
         publish()
     }
 
     /** [dot] is null when the notification does not earn one, such as after its channel stopped badging */
     @Synchronized
-    fun posted(notificationKey: String, dot: DotKey?) {
-        if (dot == null) byNotification.remove(notificationKey) else byNotification[notificationKey] = dot
+    fun posted(notificationKey: String, dot: DotKey?, count: Int? = null) {
+        if (dot == null) {
+            byNotification.remove(notificationKey)
+            countByNotification.remove(notificationKey)
+        } else {
+            byNotification[notificationKey] = dot
+            countByNotification[notificationKey] = notificationCount(count)
+        }
         publish()
     }
 
     @Synchronized
     fun removed(notificationKey: String) {
+        countByNotification.remove(notificationKey)
         if (byNotification.remove(notificationKey) != null) publish()
     }
 
@@ -75,6 +93,9 @@ class NotificationDots @Inject constructor(@ApplicationContext private val conte
 
     private fun publish() {
         _dots.value = byNotification.values.toSet()
+        _counts.value = byNotification.entries
+            .groupBy({ it.value }, { countByNotification[it.key] ?: 1 })
+            .mapValues { (_, each) -> each.sum() }
     }
 
     fun isAccessGranted(): Boolean = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
@@ -93,3 +114,12 @@ class NotificationDots @Inject constructor(@ApplicationContext private val conte
         const val LISTENER_CLASS: String = "dev.gearturner.sparklauncher.SparkNotificationListener"
     }
 }
+
+/**
+ * one notification's share of its app's count: the number the app gave it, such as unread messages
+ * in a conversation, or one when it set none. it never counts for less than one or absurdly much.
+ */
+fun notificationCount(number: Int?): Int = (number ?: 0).coerceIn(1, MAX_NOTIFICATION_COUNT)
+
+// far past what a badge shows, so a broken app cannot overflow the sum
+private const val MAX_NOTIFICATION_COUNT = 9_999

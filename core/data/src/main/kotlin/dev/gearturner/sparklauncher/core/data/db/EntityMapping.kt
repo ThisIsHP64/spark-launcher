@@ -37,6 +37,9 @@ internal fun WorkspaceItemEntity.toModelOrNull(): WorkspaceItem? {
         shortcutId = shortcutId,
         appWidgetId = appWidgetId,
         widgetOptions = decodeWidgetOptions(widgetOptions),
+        // only folders take swipes here, so a stray value on any other row is ignored
+        swipeUp = if (itemType == ItemType.FOLDER) decodeSwipeTarget(swipeUp) else null,
+        swipeDown = if (itemType == ItemType.FOLDER) decodeSwipeTarget(swipeDown) else null,
     )
 }
 
@@ -61,6 +64,8 @@ internal fun WorkspaceItem.toEntity(layout: String): WorkspaceItemEntity = Works
     shortcutId = shortcutId,
     appWidgetId = appWidgetId,
     layout = layout,
+    swipeUp = swipeUp?.encode(),
+    swipeDown = swipeDown?.encode(),
     // defaults are left as null so untouched widgets pick up any future change to the defaults
     widgetOptions = widgetOptions.takeIf { it != WidgetOptions() }?.let { optionsJson.encodeToString(WidgetOptions.serializer(), it) },
 )

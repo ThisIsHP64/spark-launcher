@@ -23,6 +23,9 @@ interface WorkspaceDao {
     @Query("SELECT * FROM workspace_items WHERE shortcut_id IS NOT NULL")
     fun observeShortcutRows(): Flow<List<WorkspaceItemEntity>>
 
+    @Query("SELECT * FROM workspace_items WHERE swipe_up IS NOT NULL OR swipe_down IS NOT NULL")
+    fun observeSwipeRows(): Flow<List<WorkspaceItemEntity>>
+
     @Query("SELECT * FROM workspace_items WHERE id = :id")
     suspend fun getById(id: Long): WorkspaceItemEntity?
 

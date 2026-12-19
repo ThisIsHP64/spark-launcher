@@ -44,6 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import dev.gearturner.sparklauncher.core.apps.dotKey
+import java.util.Locale
+import java.text.NumberFormat
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Shape
@@ -137,6 +145,12 @@ fun AppIcon(
     val themedDots = style.themed && style.themedFallback
     // the accent only colors the notification dot, so icons without one skip the pixel scan entirely
     val accent = remember(bitmap, themedDots, showDot) { if (themedDots || !showDot) null else bitmap?.accentColor() }
+    // a shortcut counts with the app it belongs to, which is whose notifications they are
+    val dotKey = when (source) {
+        is IconSource.App -> source.key.dotKey
+        is IconSource.Shortcut -> DotKey(source.key.packageName, source.key.userSerial)
+    }
+    val count = if (showDot) LocalNotificationCounts.current?.get(dotKey) else null
     LauncherTile(
         label = label,
         iconSize = iconSize,
@@ -147,6 +161,7 @@ fun AppIcon(
         modifier = modifier,
         dragHandler = dragHandler,
         dotColor = if (showDot) accent ?: fallbackDotColor() else null,
+        dotCount = count,
         accessibilityActions = accessibilityActions,
         swipeUp = swipeUp,
         swipeDown = swipeDown,
@@ -187,6 +202,7 @@ fun LauncherTile(
     modifier: Modifier = Modifier,
     dragHandler: IconDragHandler? = null,
     dotColor: Color? = null,
+    dotCount: Int? = null,
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
     swipeUp: (() -> Unit)? = null,
     swipeDown: (() -> Unit)? = null,
@@ -195,7 +211,13 @@ fun LauncherTile(
     labelInset: Dp = 0.dp,
     icon: @Composable () -> Unit,
 ) {
-    val hasNotifications = stringResource(R.string.ui_has_notifications)
+    // with counts on, the spoken state says how many, the way the badge shows it
+    val notificationState = if (dotCount != null) {
+        pluralStringResource(R.plurals.ui_notification_count, dotCount, dotCount)
+    } else {
+        stringResource(R.string.ui_has_notifications)
+    }
+    val badge = rememberDotBadge(iconSize, dotCount)
     val pausedState = stringResource(R.string.ui_paused)
     val haloColor = LauncherTokens.TopHitHaloColor
     val haloShape = rememberIconShape()
@@ -221,7 +243,7 @@ fun LauncherTile(
                 role = Role.Button
                 if (labelStyle == LabelStyle.Hidden) contentDescription = label
                 // a paused app says so first, since that is why tapping it will not open it
-                val states = listOfNotNull(pausedState.takeIf { paused }, hasNotifications.takeIf { dotColor != null })
+                val states = listOfNotNull(pausedState.takeIf { paused }, notificationState.takeIf { dotColor != null })
                 if (states.isNotEmpty()) stateDescription = states.joinToString(", ")
                 if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
                 onClick(label = label) {
@@ -256,11 +278,18 @@ fun LauncherTile(
                     .drawWithContent {
                         drawContent()
                         if (hole > 0f) {
-                            val dot = size.width * DOT_FRACTION
-                            drawCircle(
+                            // cut to the badge's own shape, a circle for a dot and a pill for a count
+                            val gap = KNOCKOUT_GAP.toPx()
+                            val width = badge.widthPx(size.width)
+                            val height = badge.heightPx(size.width)
+                            val cutWidth = (width + gap * 2) * hole
+                            val cutHeight = (height + gap * 2) * hole
+                            // grows out from the badge's center, the way the dot's circle did
+                            drawRoundRect(
                                 color = Color.Black,
-                                radius = (dot / 2 + KNOCKOUT_GAP.toPx()) * hole,
-                                center = Offset(size.width - dot / 2, dot / 2),
+                                topLeft = Offset(size.width - width / 2 - cutWidth / 2, height / 2 - cutHeight / 2),
+                                size = Size(cutWidth, cutHeight),
+                                cornerRadius = CornerRadius(cutHeight / 2),
                                 blendMode = BlendMode.Clear,
                             )
                         }
@@ -269,7 +298,7 @@ fun LauncherTile(
             ) {
                 icon()
             }
-            NotificationDot(dotColor, iconSize, Modifier.align(Alignment.TopEnd))
+            NotificationDot(dotColor, badge, Modifier.align(Alignment.TopEnd))
         }
         if (labelStyle != LabelStyle.Hidden) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -331,13 +360,61 @@ internal fun IconLabel(label: String, style: LabelStyle) {
 }
 
 /**
- * the pixel style dot at an icon's top right corner. it keeps its last color while fading out, so
- * it does not flash to another color as it disappears.
+ * the size of an icon's notification badge: the pixel dot, or with a count, a pill as tall as the dot
+ * (never shorter than a readable line) and as wide as its number needs, never narrower than it is tall
+ */
+@Immutable
+internal class DotBadge(val text: String?, private val iconSizePx: Float, private val textWidthPx: Float, private val textHeightPx: Float, private val minHeightPx: Float, private val paddingPx: Float) {
+    fun heightPx(iconWidth: Float = iconSizePx): Float {
+        val dot = iconWidth * DOT_FRACTION
+        return if (text == null) dot else maxOf(dot, minHeightPx, textHeightPx)
+    }
+
+    fun widthPx(iconWidth: Float = iconSizePx): Float {
+        val height = heightPx(iconWidth)
+        return if (text == null) height else maxOf(height, textWidthPx + paddingPx * 2)
+    }
+}
+
+@Composable
+private fun rememberDotBadge(iconSize: Dp, count: Int?): DotBadge {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall
+    val text = count?.let(::notificationCountText)
+    return remember(text, iconSize, density, style) {
+        val measured = text?.let { measurer.measure(it, style, maxLines = 1) }
+        with(density) {
+            DotBadge(
+                text = text,
+                iconSizePx = iconSize.toPx(),
+                textWidthPx = measured?.size?.width?.toFloat() ?: 0f,
+                textHeightPx = measured?.size?.height?.toFloat() ?: 0f,
+                minHeightPx = LauncherTokens.NotificationCountMinHeight.toPx(),
+                paddingPx = LauncherTokens.NotificationCountPadding.toPx(),
+            )
+        }
+    }
+}
+
+/** what a count badge reads: the number in the user's digits, stopping at 99+ so the pill stays small */
+internal fun notificationCountText(count: Int, locale: Locale = Locale.getDefault()): String {
+    val format = NumberFormat.getIntegerInstance(locale)
+    return if (count > MAX_SHOWN_COUNT) format.format(MAX_SHOWN_COUNT) + "+" else format.format(count)
+}
+
+/** black or white, whichever reads better on the badge's color, like the pixel's number badges */
+internal fun countTextColor(badge: Color): Color = if (badge.luminance() > COUNT_TEXT_LUMINANCE_SPLIT) Color.Black else Color.White
+
+/**
+ * the pixel style dot at an icon's top right corner, or with a count the pill that holds it. it keeps
+ * its last color while fading out, so it does not flash to another color as it disappears.
  */
 @Composable
-private fun NotificationDot(color: Color?, iconSize: Dp, modifier: Modifier) {
+private fun NotificationDot(color: Color?, badge: DotBadge, modifier: Modifier) {
     var lastColor by remember { mutableStateOf(color ?: Color.Transparent) }
     if (color != null) lastColor = color
+    val density = LocalDensity.current
     AnimatedVisibility(
         visible = color != null,
         enter = fadeIn() + scaleIn(),
@@ -345,15 +422,25 @@ private fun NotificationDot(color: Color?, iconSize: Dp, modifier: Modifier) {
         modifier = modifier,
     ) {
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(iconSize * DOT_FRACTION)
+                .size(with(density) { badge.widthPx().toDp() }, with(density) { badge.heightPx().toDp() })
                 .graphicsLayer {
                     shadowElevation = 2.dp.toPx()
                     shape = CircleShape
                     clip = true
                 }
                 .background(lastColor, CircleShape),
-        )
+        ) {
+            badge.text?.let { count ->
+                Text(
+                    text = count,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = countTextColor(lastColor),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -364,7 +451,13 @@ fun fallbackDotColor(): Color = LocalSparkNotificationDotColor.current
 /** apps with a notification dot, by package and profile; empty while dots are off or access is missing */
 val LocalNotificationDots = compositionLocalOf<Set<DotKey>> { emptySet() }
 
+/** how many notifications each app has, or null while counts are off and badges stay plain dots */
+val LocalNotificationCounts = compositionLocalOf<Map<DotKey, Int>?> { null }
+
 private const val DOT_FRACTION = 0.27f
+private const val MAX_SHOWN_COUNT = 99
+// the material guidance split: lighter colors take dark text
+private const val COUNT_TEXT_LUMINANCE_SPLIT = 0.5f
 private val KNOCKOUT_GAP = 3.dp
 private const val AMBIENT_SHADOW_ALPHA = 0.6f
 private const val KEY_SHADOW_ALPHA = 0.85f

@@ -3,6 +3,7 @@ package dev.gearturner.sparklauncher
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import dev.gearturner.sparklauncher.core.apps.NotificationDots
+import dev.gearturner.sparklauncher.core.ui.LocalNotificationCounts
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
 import android.content.Intent
@@ -119,6 +120,7 @@ class LauncherActivity : ComponentActivity() {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
             val loaded = settings ?: return@setContent
             val dots by notificationDots.dots.collectAsStateWithLifecycle()
+            val counts by notificationDots.counts.collectAsStateWithLifecycle()
             SparkTheme(loaded) {
                 CompositionLocalProvider(
                     // the launcher window has no surface of its own, so text and icons outside one
@@ -131,6 +133,7 @@ class LauncherActivity : ComponentActivity() {
                     LocalLabelLines provides loaded.labelLines,
                     LocalGestureActions provides systemActions,
                     LocalNotificationDots provides if (loaded.notificationDots) dots else emptySet(),
+                    LocalNotificationCounts provides counts.takeIf { loaded.notificationDots && loaded.notificationCounts },
                 ) {
                     ProvideIconStyle(loaded) {
                         LauncherRoot(homePresses = homePressEvents, onOpenSettings = ::openSettings)

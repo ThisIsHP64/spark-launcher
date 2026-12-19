@@ -370,6 +370,8 @@ class AddItemActivity : ComponentActivity() {
      */
     private fun acceptShortcut(request: LauncherApps.PinItemRequest, requested: ShortcutInfo) {
         lifecycleScope.launch {
+            // declined before accepting, so the asking app is told nothing was pinned
+            if (settings.current().homeLocked) return@launch finishWith(R.string.add_home_locked)
             val accepted = acceptSafely { request.accept() }
             val pinned = if (accepted) shortcuts.pinnedShortcut(requested.`package`, requested.id, requested.userHandle) else null
             val serial = pinned?.let { userManager.getSerialNumberForUser(it.userHandle) }
@@ -453,6 +455,8 @@ class AddItemActivity : ComponentActivity() {
     /** binds first, then hands the id back to the requesting app, then finds the widget a spot */
     private fun acceptWidget(request: LauncherApps.PinItemRequest, provider: WidgetProvider) {
         lifecycleScope.launch {
+            // checked before binding, so a locked home never holds a widget id it will not place
+            if (settings.current().homeLocked) return@launch finishWith(R.string.add_home_locked)
             val grid = currentGrid()
             val (cellWidth, cellHeight) = approximateCellDp(grid)
             val cells = defaultSpan(provider.sizeSpec, cellWidth, cellHeight, grid.homeColumns, grid.homeRows)

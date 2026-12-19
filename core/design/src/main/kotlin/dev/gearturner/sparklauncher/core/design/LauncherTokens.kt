@@ -47,6 +47,28 @@ object LauncherTokens {
     /** the visible space from a search section's heading to its first row, tighter so the heading reads as part of it */
     val DrawerHeadingGap: Dp = 8.dp
 
+    /** a notification count badge is never shorter than this, so its number stays readable on small icons */
+    val NotificationCountMinHeight: Dp = 16.dp
+
+    /** the room either side of a count's number inside its pill */
+    val NotificationCountPadding: Dp = 4.dp
+
+    /** how small the fast scroller's bubble starts as it grows in, and shrinks to as it goes */
+    const val FastScrollerBubbleEnterScale: Float = 0.8f
+
+    /** the drawer fast scroller's letter bubble, the size of a large icon button so the letter reads at a glance */
+    val FastScrollerBubbleSize: Dp = 56.dp
+
+    /** the space between the bubble and the letter strip beside it */
+    val FastScrollerBubbleGap: Dp = 8.dp
+
+    /** the fast scroller's position thumb, thin enough to sit inside the drawer inset */
+    val FastScrollerThumbWidth: Dp = 4.dp
+    val FastScrollerThumbHeight: Dp = 48.dp
+
+    /** how long the thumb stays after the list stops moving */
+    const val FastScrollerFadeDelayMs: Long = 1000L
+
     /**
      * the drawer's rows, for search results and profile controls, colored like the profile tabs above
      * them: the tabs' track as the row and their highlight for the row the go key opens

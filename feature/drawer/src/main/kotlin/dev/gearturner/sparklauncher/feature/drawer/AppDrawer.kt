@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.pager.HorizontalPager
@@ -245,6 +246,8 @@ fun AppDrawer(
                 )
                 DrawerEvent.ProfileChangeFailed -> resources.getString(R.string.drawer_profile_change_failed)
                 DrawerEvent.PrivateSpaceUnavailable -> resources.getString(R.string.drawer_private_unavailable)
+                DrawerEvent.HomeLocked -> resources.getString(R.string.drawer_home_locked)
+                DrawerEvent.WebSearchFailed -> resources.getString(R.string.drawer_web_search_failed)
             }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
@@ -340,7 +343,7 @@ fun AppDrawer(
                             .padding(start = NoteSideInset, top = LauncherTokens.DrawerGap, end = NoteSideInset),
                     )
                 }
-                if (state.shownEntries.isEmpty() && state.results.isEmpty && state.query.isNotBlank()) {
+                if (state.shownEntries.isEmpty() && state.results.isEmpty && !state.webSearch && state.query.isNotBlank()) {
                     Text(
                         text = stringResource(R.string.drawer_no_results, state.query),
                         style = MaterialTheme.typography.bodyLarge,
@@ -511,68 +514,104 @@ private fun DrawerGrid(
     onRevealPrivate: () -> Unit,
 ) {
     val privateSpaceName = stringResource(R.string.drawer_private_space)
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(state.columns),
-        state = gridState,
-        contentPadding = PaddingValues(
-            start = DrawerGridSidePadding,
-            end = DrawerGridSidePadding,
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
-        ),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        val topHit = state.topHit
-        // spaces every piece below the bar or tabs the same visible gap apart
-        val rhythm = DrawerRhythm()
-        state.results.calculation?.let {
-            with(rhythm) { rows("calc") }
-            calculatorRow(state.query.trim(), it)
-        }
-        // the profile's own controls lead its tab while browsing, and step aside for a search
-        if (state.query.isBlank()) {
-            when (tab) {
-                DrawerTab.WORK -> {
-                    with(rhythm) { rows("work") }
-                    workPauseRow(state.workPaused, viewModel::setWorkPaused)
-                }
-                DrawerTab.PRIVATE -> if (state.privateLocked) {
-                    with(rhythm) { piece("private_locked", top = 0.dp, bottom = 0.dp) }
-                    privateSpaceLocked { viewModel.setPrivateLocked(false) }
-                } else {
-                    with(rhythm) { rows("private") }
-                    privateSpaceRows(
-                        hasSettings = viewModel.hasPrivateSpaceSettings,
-                        onLock = { viewModel.setPrivateLocked(true) },
-                        onSettings = viewModel::openPrivateSpaceSettings,
-                        onInstall = viewModel::installPrivateApps,
-                    )
-                }
-                DrawerTab.PERSONAL -> Unit
+    // private apps are never on home, so in home only mode their tab is the one place they are listed
+    val shown = if (searchOnly && state.query.isBlank() && tab != DrawerTab.PRIVATE) emptyList() else entries
+    val appStart = remember { AppStart() }
+    // the scroller only serves the alphabetical list, so a search or a short list goes without it
+    val browsing = state.query.isBlank() && state.settings.drawerFastScroller
+    val sections = remember(shown, browsing) { if (browsing) fastScrollSections(shown.map { it.app.label }) else emptyList() }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(state.columns),
+            state = gridState,
+            contentPadding = PaddingValues(
+                start = DrawerGridSidePadding,
+                end = DrawerGridSidePadding,
+                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
+            ),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            val topHit = state.topHit
+            // spaces every piece below the bar or tabs the same visible gap apart
+            val rhythm = DrawerRhythm()
+            appStart.index = leadingItems(tab, state, viewModel, privateSpaceName, hasApps = shown.isNotEmpty(), rhythm, onRevealPrivate)
+            items(shown, key = { entry -> entry.app.key.toString() }) { entry ->
+                DrawerItem(
+                    entry = entry,
+                    // matched by key so the other page, seen mid swipe, never highlights its own first app
+                    topHit = topHit is TopHit.App && topHit.entry.app.key == entry.app.key,
+                    iconScale = state.settings.iconScale,
+                    showLabels = state.settings.showDrawerLabels,
+                    homeLocked = state.settings.homeLocked,
+                    viewModel = viewModel,
+                    drawer = drawer,
+                )
             }
+            searchSections(state.results, topHit, state.query.trim().takeIf { state.webSearch }, viewModel, rhythm)
         }
-        if (tab == DrawerTab.PERSONAL && state.privateSpaceFindable && namesPrivateSpace(state.query, privateSpaceName)) {
-            with(rhythm) { rows("private_hit") }
-            privateSpaceHit {
-                onRevealPrivate()
-                viewModel.setPrivateLocked(false)
-            }
-        }
-        // private apps are never on home, so in home only mode their tab is the one place they are listed
-        val shown = if (searchOnly && state.query.isBlank() && tab != DrawerTab.PRIVATE) emptyList() else entries
-        if (shown.isNotEmpty()) with(rhythm) { icons("apps") }
-        items(shown, key = { entry -> entry.app.key.toString() }) { entry ->
-            DrawerItem(
-                entry = entry,
-                // matched by key so the other page, seen mid swipe, never highlights its own first app
-                topHit = topHit is TopHit.App && topHit.entry.app.key == entry.app.key,
-                iconScale = state.settings.iconScale,
-                showLabels = state.settings.showDrawerLabels,
-                viewModel = viewModel,
-                drawer = drawer,
+        if (sections.size >= MIN_FAST_SCROLL_SECTIONS) {
+            DrawerFastScroller(
+                sections = sections,
+                gridState = gridState,
+                appStart = appStart,
+                modifier = Modifier.padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             )
         }
-        searchSections(state.results, topHit, viewModel, rhythm)
     }
+}
+
+// one letter is no index at all
+private const val MIN_FAST_SCROLL_SECTIONS = 2
+
+/**
+ * everything a tab shows above its apps: the calculator, the profile's own rows, and the private space
+ * hit. returns how many grid items it added, which is where the first app lands.
+ */
+private fun LazyGridScope.leadingItems(
+    tab: DrawerTab,
+    state: DrawerUiState,
+    viewModel: DrawerViewModel,
+    privateSpaceName: String,
+    hasApps: Boolean,
+    rhythm: DrawerRhythm,
+    onRevealPrivate: () -> Unit,
+): Int {
+    var added = 0
+    state.results.calculation?.let {
+        added += with(rhythm) { rows("calc") }
+        added += calculatorRow(state.query.trim(), it)
+    }
+    // the profile's own controls lead its tab while browsing, and step aside for a search
+    if (state.query.isBlank()) {
+        when (tab) {
+            DrawerTab.WORK -> {
+                added += with(rhythm) { rows("work") }
+                added += workPauseRow(state.workPaused, viewModel::setWorkPaused)
+            }
+            DrawerTab.PRIVATE -> if (state.privateLocked) {
+                added += with(rhythm) { piece("private_locked", top = 0.dp, bottom = 0.dp) }
+                added += privateSpaceLocked { viewModel.setPrivateLocked(false) }
+            } else {
+                added += with(rhythm) { rows("private") }
+                added += privateSpaceRows(
+                    hasSettings = viewModel.hasPrivateSpaceSettings,
+                    onLock = { viewModel.setPrivateLocked(true) },
+                    onSettings = viewModel::openPrivateSpaceSettings,
+                    onInstall = viewModel::installPrivateApps,
+                )
+            }
+            DrawerTab.PERSONAL -> Unit
+        }
+    }
+    if (tab == DrawerTab.PERSONAL && state.privateSpaceFindable && namesPrivateSpace(state.query, privateSpaceName)) {
+        added += with(rhythm) { rows("private_hit") }
+        added += privateSpaceHit {
+            onRevealPrivate()
+            viewModel.setPrivateLocked(false)
+        }
+    }
+    if (hasApps) added += with(rhythm) { icons("apps") }
+    return added
 }
 
 /**
@@ -600,6 +639,7 @@ private fun DrawerItem(
     topHit: Boolean,
     iconScale: Float,
     showLabels: Boolean,
+    homeLocked: Boolean,
     viewModel: DrawerViewModel,
     drawer: DrawerController,
 ) {
@@ -618,16 +658,18 @@ private fun DrawerItem(
     }
     val anchor = rememberLaunchAnchor()
     val actions = drawerItemActions(
-        entry, viewModel, anchor,
+        entry, viewModel, anchor, homeLocked,
         onRename = { renaming = true },
         onChangeIcon = { changingIcon = true },
         onSwipeActions = { editingSwipes = true },
     )
     val dragController = LocalDragController.current
     val canUninstall = viewModel.canUninstall(app)
-    val dragHandler = remember(dragController, app.key, canUninstall, drawer, app.label) {
+    // a locked home takes nothing new, so there is nowhere to drag an app to
+    val canPlace = app.canLeaveDrawer && !homeLocked
+    val dragHandler = remember(dragController, app.key, canUninstall, drawer, app.label, canPlace) {
         // a private app cannot be placed anywhere, so there is nothing to drag it to
-        dragController?.takeIf { app.canLeaveDrawer }?.let { controller ->
+        dragController?.takeIf { canPlace }?.let { controller ->
             drawerDragHandler(controller, drawer, anchor, DragPayload.NewApp(app.key, canUninstall), app.label) { menuOpen = false }
         }
     }
@@ -657,7 +699,7 @@ private fun DrawerItem(
             owner = app.key,
             loadShortcuts = { viewModel.menuShortcuts(app) },
             onShortcutClick = { viewModel.launchShortcut(it, anchor.request()) },
-            onPinShortcut = if (app.canLeaveDrawer) { shortcut -> viewModel.pinShortcut(shortcut, app) } else null,
+            onPinShortcut = if (canPlace) { shortcut -> viewModel.pinShortcut(shortcut, app) } else null,
             actions = actions,
         )
     }
@@ -717,6 +759,7 @@ private fun drawerItemActions(
     entry: DrawerEntry,
     viewModel: DrawerViewModel,
     anchor: LaunchAnchor,
+    homeLocked: Boolean,
     onRename: () -> Unit,
     onChangeIcon: () -> Unit,
     onSwipeActions: () -> Unit,
@@ -735,8 +778,9 @@ private fun drawerItemActions(
     return buildList {
         // a private app stays in its tab, so nothing here may place it or its widgets elsewhere
         val placeable = app.canLeaveDrawer
-        if (placeable) add(MenuAction(addToHome, SparkSymbols.AddHome) { viewModel.addToHome(app) })
-        if (placeable && picker != null && viewModel.hasWidgets(app)) {
+        // a locked home keeps its layout, so adding an app or a widget to it waits until it is unlocked
+        if (placeable && !homeLocked) add(MenuAction(addToHome, SparkSymbols.AddHome) { viewModel.addToHome(app) })
+        if (placeable && !homeLocked && picker != null && viewModel.hasWidgets(app)) {
             add(
                 MenuAction(widgets, SparkSymbols.Widgets) {
                     drawer?.close()

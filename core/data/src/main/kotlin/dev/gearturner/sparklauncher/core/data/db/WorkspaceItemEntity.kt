@@ -33,6 +33,9 @@ data class WorkspaceItemEntity(
     @ColumnInfo(name = "widget_options") val widgetOptions: String? = null,
     /** which mode's home screen the row belongs to; rows from before modes existed are drawer mode */
     @ColumnInfo(name = "layout", defaultValue = "drawer") val layout: String = "drawer",
+    /** a folder's swipe targets; app icons keep theirs per app in the overrides table instead */
+    @ColumnInfo(name = "swipe_up") val swipeUp: String? = null,
+    @ColumnInfo(name = "swipe_down") val swipeDown: String? = null,
 )
 
 internal object ContainerNames {

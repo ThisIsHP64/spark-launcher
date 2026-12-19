@@ -54,9 +54,13 @@ class SparkGroupScope {
 /**
  * a segmented list: separate segments with a small gap, the group's outer corners rounder than the
  * ones where segments meet. its colors, corners, and row sizes come from [SparkTokens].
+ *
+ * inline so [build] runs as part of the caller rather than as a lambda of its own. compose redraws a
+ * changed lambda on its own, which would add a row that just appeared to a list the group had already
+ * laid out, and the row would stay missing until something else redrew the whole group.
  */
 @Composable
-fun SparkGroup(build: @Composable SparkGroupScope.() -> Unit) {
+inline fun SparkGroup(build: @Composable SparkGroupScope.() -> Unit) {
     val entries = SparkGroupScope().apply { build() }.entries
     Column(
         modifier = Modifier

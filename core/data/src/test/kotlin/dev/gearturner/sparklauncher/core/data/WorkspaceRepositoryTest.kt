@@ -17,6 +17,8 @@ import dev.gearturner.sparklauncher.core.model.Span
 import dev.gearturner.sparklauncher.core.model.WidgetOptions
 import dev.gearturner.sparklauncher.core.model.WorkspaceItem
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
+import dev.gearturner.sparklauncher.core.model.SwipeDirection
+import dev.gearturner.sparklauncher.core.model.SwipeTarget
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -177,6 +179,56 @@ class WorkspaceRepositoryTest {
         repository.addShortcutToDesktop(ShortcutKey(owner.packageName, "home", 0), owner, "Home", 4, 5)
         assertTrue(repository.removeShortcut(ShortcutKey(owner.packageName, "other", 0)).isEmpty())
         assertEquals(1, repository.items.first().size)
+    }
+
+    private suspend fun folderOf(first: String, second: String): WorkspaceItem {
+        val a = (repository.addAppToDesktop(app(first), 4, 5) as AddResult.Added).item
+        repository.addAppToDesktop(app(second), 4, 5)
+        repository.drop(Dragged.Existing(a), DropTarget.Desktop(0, 2, 0), 4, 5, 4)
+        return repository.items.first().single { it.type == ItemType.FOLDER }
+    }
+
+    @Test
+    fun folderSwipesAreStoredPerDirectionAndCleared() = runTest {
+        val folder = folderOf("a", "b")
+        val site = SwipeTarget.Shortcut(ShortcutKey("com.browser", "site", 0))
+        assertTrue(repository.setFolderSwipe(folder.id, SwipeDirection.UP, SwipeTarget.App(app("c"))))
+        assertTrue(repository.setFolderSwipe(folder.id, SwipeDirection.DOWN, site))
+        val stored = repository.items.first().single { it.id == folder.id }
+        assertEquals(SwipeTarget.App(app("c")), stored.swipeUp)
+        assertEquals(site, stored.swipeDown)
+        assertEquals(setOf("site"), repository.folderSwipeShortcutIds("com.browser", 0))
+        repository.setFolderSwipe(folder.id, SwipeDirection.UP, null)
+        assertEquals(null, repository.items.first().single { it.id == folder.id }.swipeUp)
+    }
+
+    @Test
+    fun onlyFoldersTakeSwipes() = runTest {
+        val a = (repository.addAppToDesktop(app("a"), 4, 5) as AddResult.Added).item
+        assertFalse(repository.setFolderSwipe(a.id, SwipeDirection.UP, SwipeTarget.App(app("b"))))
+        assertFalse(repository.setFolderSwipe(999, SwipeDirection.UP, SwipeTarget.App(app("b"))))
+    }
+
+    @Test
+    fun aMovedFolderKeepsItsSwipes() = runTest {
+        val folder = folderOf("a", "b")
+        repository.setFolderSwipe(folder.id, SwipeDirection.UP, SwipeTarget.App(app("c")))
+        val current = repository.items.first().single { it.id == folder.id }
+        repository.drop(Dragged.Existing(current), DropTarget.Desktop(0, 0, 4), 4, 5, 4)
+        assertEquals(SwipeTarget.App(app("c")), repository.items.first().single { it.id == folder.id }.swipeUp)
+    }
+
+    @Test
+    fun deletingAShortcutClearsOnlyTheFolderSwipesPointingAtIt() = runTest {
+        val folder = folderOf("a", "b")
+        val site = ShortcutKey("com.browser", "site", 0)
+        repository.setFolderSwipe(folder.id, SwipeDirection.UP, SwipeTarget.Shortcut(site))
+        repository.setFolderSwipe(folder.id, SwipeDirection.DOWN, SwipeTarget.App(app("c")))
+        repository.removeShortcut(site)
+        val after = repository.items.first().single { it.id == folder.id }
+        assertEquals(null, after.swipeUp)
+        assertEquals(SwipeTarget.App(app("c")), after.swipeDown)
+        assertTrue(repository.folderSwipeShortcutIds("com.browser", 0).isEmpty())
     }
 
     @Test

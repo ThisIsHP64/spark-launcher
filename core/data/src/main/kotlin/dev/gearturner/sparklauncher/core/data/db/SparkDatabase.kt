@@ -11,11 +11,12 @@ import androidx.room.RoomDatabase
  * version 5 tags rows with the home mode they belong to, version 6 stores home placements in
  * half cells for subgrid positioning, version 7 adds per app swipe up and swipe down targets, and
  * version 8 adds the per app flag for an app removed from home in home only mode, and version 9
- * moves names given to app icons on home onto the apps themselves.
+ * moves names given to app icons on home onto the apps themselves, and version 10 adds swipe up
+ * and swipe down targets for folders.
  */
 @Database(
     entities = [WorkspaceItemEntity::class, AppOverrideEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -24,6 +25,7 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class SparkDatabase : RoomDatabase() {

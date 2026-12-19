@@ -175,6 +175,11 @@ internal fun LazyListScope.searchPage(settings: LauncherSettings, viewModel: Set
                 summary = stringResource(R.string.settings_search_settings_summary),
                 checked = settings.searchSettings,
             ) { on -> viewModel.update { it.copy(searchSettings = on) } }
+            toggle(
+                title = stringResource(R.string.settings_search_web),
+                summary = stringResource(R.string.settings_search_web_summary),
+                checked = settings.searchWeb,
+            ) { on -> viewModel.update { it.copy(searchWeb = on) } }
             entry { shapes -> ContactsRow(settings, viewModel, shapes) }
         }
     }

@@ -36,7 +36,7 @@ import dev.gearturner.sparklauncher.feature.search.SearchResults
 private val RowIconSize = 40.dp
 
 /** the calculator answer sits above apps because a typed sum is never looking for an app */
-internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
+internal fun LazyGridScope.calculatorRow(expression: String, result: String): Int {
     item(key = "calc", span = { GridItemSpan(maxLineSpan) }) {
         val context = LocalContext.current
         val label = stringResource(R.string.search_copy_result)
@@ -50,13 +50,15 @@ internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
             onClick = { copyToClipboard(context, label, result) },
         )
     }
+    return 1
 }
 
 /**
  * shortcuts, contacts, and settings as full width rows below the apps. [topHit] is set when no app
  * matched, so the first row here is the one the go key opens and gets the highlight.
  */
-internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit?, viewModel: DrawerViewModel, rhythm: DrawerRhythm) {
+/** [webQuery] is the query the web row offers to hand off, or null when that row is off or has no app to go to */
+internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit?, webQuery: String?, viewModel: DrawerViewModel, rhythm: DrawerRhythm) {
     if (results.shortcuts.isNotEmpty()) {
         with(rhythm) { piece("shortcuts", top = 0.dp, bottom = RowEdge) }
         header("h_shortcuts", R.string.search_section_shortcuts)
@@ -103,6 +105,22 @@ internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit
                 highlighted = topHit == TopHit.Setting(hit),
                 leading = { VectorIcon(SparkSymbols.Settings) },
                 onClick = { viewModel.openSetting(hit) },
+            )
+        }
+    }
+    // last, so it is only the top hit when nothing on the phone matched
+    if (webQuery != null) {
+        with(rhythm) { piece("web", top = 0.dp, bottom = RowEdge) }
+        header("h_web", R.string.search_section_web)
+        item(key = "web", span = { GridItemSpan(maxLineSpan) }) {
+            ResultRow(
+                index = 0,
+                count = 1,
+                title = stringResource(R.string.search_web_for, webQuery),
+                subtitle = null,
+                highlighted = topHit == TopHit.Web(webQuery),
+                leading = { VectorIcon(SparkSymbols.Search) },
+                onClick = { viewModel.searchWeb(webQuery) },
             )
         }
     }

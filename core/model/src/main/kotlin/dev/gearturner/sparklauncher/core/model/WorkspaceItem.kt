@@ -38,7 +38,19 @@ data class WorkspaceItem(
     val shortcutId: String? = null,
     val appWidgetId: Int? = null,
     val widgetOptions: WidgetOptions = WidgetOptions(),
+    /** what a swipe on a folder opens; null leaves the home swipe to apply */
+    val swipeUp: SwipeTarget? = null,
+    val swipeDown: SwipeTarget? = null,
 ) {
+    fun swipeFor(direction: SwipeDirection): SwipeTarget? = when (direction) {
+        SwipeDirection.UP -> swipeUp
+        SwipeDirection.DOWN -> swipeDown
+    }
+
+    /** the pinned shortcuts this folder's swipes open, which must stay pinned while it keeps them */
+    val swipeShortcuts: List<ShortcutKey>
+        get() = listOfNotNull(swipeUp, swipeDown).filterIsInstance<SwipeTarget.Shortcut>().map { it.key }
+
     /** overlapping widgets neither block nor are blocked by other items, as nova allows */
     val overlaps: Boolean get() = type == ItemType.WIDGET && widgetOptions.allowOverlap
 

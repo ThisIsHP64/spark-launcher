@@ -34,7 +34,8 @@ import dev.gearturner.sparklauncher.core.design.steadyShapes
  * the work tab's pause switch, as one segmented row like the search results. the whole row is the
  * touch target and reads as a switch, the same way the settings toggles do.
  */
-internal fun LazyGridScope.workPauseRow(paused: Boolean, onPausedChange: (Boolean) -> Unit) {
+/** returns the one item it adds, like every builder that leads a tab */
+internal fun LazyGridScope.workPauseRow(paused: Boolean, onPausedChange: (Boolean) -> Unit): Int {
     item(key = "work_pause", span = { GridItemSpan(maxLineSpan) }) {
         val haptics = LocalHapticFeedback.current
         val on = !paused
@@ -61,6 +62,7 @@ internal fun LazyGridScope.workPauseRow(paused: Boolean, onPausedChange: (Boolea
             Text(stringResource(R.string.drawer_work_apps), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+    return 1
 }
 
 /** one private space action in its segmented group */
@@ -76,7 +78,7 @@ internal fun LazyGridScope.privateSpaceRows(
     onLock: () -> Unit,
     onSettings: () -> Unit,
     onInstall: () -> Unit,
-) {
+): Int {
     val actions = listOfNotNull(
         PrivateAction(R.string.drawer_private_lock, { SparkSymbols.Lock }, confirm = true, onClick = onLock),
         PrivateAction(R.string.drawer_private_settings, { SparkSymbols.Settings }, confirm = false, onClick = onSettings).takeIf { hasSettings },
@@ -87,10 +89,11 @@ internal fun LazyGridScope.privateSpaceRows(
             ActionRow(index, actions.size, stringResource(action.title), action.icon(), action.confirm, action.onClick)
         }
     }
+    return actions.size
 }
 
 /** what a locked private space shows instead of its apps: nothing private, only the way back in */
-internal fun LazyGridScope.privateSpaceLocked(onUnlock: () -> Unit) {
+internal fun LazyGridScope.privateSpaceLocked(onUnlock: () -> Unit): Int {
     item(key = "private_locked", span = { GridItemSpan(maxLineSpan) }) {
         val haptics = LocalHapticFeedback.current
         Column(
@@ -108,16 +111,18 @@ internal fun LazyGridScope.privateSpaceLocked(onUnlock: () -> Unit) {
             ) { Text(stringResource(R.string.drawer_private_unlock)) }
         }
     }
+    return 1
 }
 
 /**
  * the search result that reveals a private space the user asked the system to hide while locked.
  * it shows only when the query names the space, so the space stays out of sight otherwise.
  */
-internal fun LazyGridScope.privateSpaceHit(onUnlock: () -> Unit) {
+internal fun LazyGridScope.privateSpaceHit(onUnlock: () -> Unit): Int {
     item(key = "private_hit", span = { GridItemSpan(maxLineSpan) }) {
         ActionRow(0, 1, stringResource(R.string.drawer_private_space), SparkSymbols.LockOpen, confirm = true, onClick = onUnlock)
     }
+    return 1
 }
 
 /** true when [query] is the start of the private space's name, ignoring case and spacing */

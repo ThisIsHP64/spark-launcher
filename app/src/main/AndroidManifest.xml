@@ -59,6 +59,10 @@
         <intent>
             <action android:name="com.anddoes.launcher.THEME" />
         </intent>
+        <!-- the app that takes a web search, so the search the web row only shows when it leads somewhere -->
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
     </queries>
 
     <application

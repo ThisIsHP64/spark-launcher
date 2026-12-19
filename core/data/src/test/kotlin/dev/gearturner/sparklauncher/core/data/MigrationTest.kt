@@ -171,6 +171,22 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun version9FoldersSurviveMigrationTo10WithNoSwipes() {
+        helper.createDatabase(DB_NAME, 9).apply {
+            val columns = "(id, type, container, page, cell_x, cell_y, span_x, span_y, custom_title, layout)"
+            execSQL("INSERT INTO workspace_items $columns VALUES (1, 'FOLDER', 'desktop', 0, 0, 0, 2, 2, 'Games', 'drawer')")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(DB_NAME, 10, true)
+        migrated.query("SELECT custom_title, swipe_up, swipe_down FROM workspace_items").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Games", cursor.getString(0))
+            assertTrue(cursor.isNull(1))
+            assertTrue(cursor.isNull(2))
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test"
     }

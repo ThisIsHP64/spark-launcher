@@ -72,4 +72,39 @@ class NotificationDotsTest {
         store.clear()
         assertTrue(store.dots.value.isEmpty())
     }
+
+    @Test
+    fun countsAddUpPerAppAndFallWhenOneGoes() {
+        val store = dots()
+        store.posted("a", mail)
+        store.posted("b", mail, count = 4)
+        store.posted("c", chat)
+        assertEquals(mapOf(mail to 5, chat to 1), store.counts.value)
+        store.removed("b")
+        assertEquals(mapOf(mail to 1, chat to 1), store.counts.value)
+        assertEquals(store.counts.value.keys, store.dots.value)
+    }
+
+    @Test
+    fun aRefreshUsesEachNotificationsOwnCount() {
+        val store = dots()
+        store.replaceAll(mapOf("a" to mail, "b" to workMail), counts = mapOf("a" to 3))
+        assertEquals(mapOf(mail to 3, workMail to 1), store.counts.value)
+    }
+
+    @Test
+    fun aNotificationNeverCountsForLessThanOne() {
+        assertEquals(1, notificationCount(null))
+        assertEquals(1, notificationCount(0))
+        assertEquals(1, notificationCount(-5))
+        assertEquals(12, notificationCount(12))
+    }
+
+    @Test
+    fun aNotificationThatStopsQualifyingLosesItsCount() {
+        val store = dots()
+        store.posted("a", mail, count = 2)
+        store.posted("a", null)
+        assertTrue(store.counts.value.isEmpty())
+    }
 }

@@ -153,10 +153,10 @@ fun Modifier.iconGestures(
                             dragging = true
                             handler.onDragStart(fingerInRoot, bounds)
                         }
-                        if (dragging) {
-                            change.consume()
-                            currentDragHandler?.onDragMove(fingerInRoot)
-                        }
+                        // once held, the gesture is the icon's even when it cannot be dragged, such as a
+                        // private app or one on a locked home, so the list under its menu never scrolls
+                        change.consume()
+                        if (dragging) currentDragHandler?.onDragMove(fingerInRoot)
                     }
                 } finally {
                     // cancellation or a detached tile must not leave the session open with no finger driving it

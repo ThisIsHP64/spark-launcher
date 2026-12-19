@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import dev.gearturner.sparklauncher.core.data.db.SparkDatabase
 import dev.gearturner.sparklauncher.core.data.db.WorkspaceDao
 import dev.gearturner.sparklauncher.core.data.db.toEntity
+import dev.gearturner.sparklauncher.core.data.db.encode
 import dev.gearturner.sparklauncher.core.data.db.toModelOrNull
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.CellPlacement
@@ -26,6 +27,8 @@ import dev.gearturner.sparklauncher.core.model.normalizeLayout
 import dev.gearturner.sparklauncher.core.model.planDrop
 import dev.gearturner.sparklauncher.core.model.ItemType
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
+import dev.gearturner.sparklauncher.core.model.SwipeDirection
+import dev.gearturner.sparklauncher.core.model.SwipeTarget
 import dev.gearturner.sparklauncher.core.model.WorkspaceItem
 import dev.gearturner.sparklauncher.core.model.findFirstFreePlacement
 import dev.gearturner.sparklauncher.core.model.SUBGRID
@@ -79,6 +82,16 @@ class WorkspaceRepository @Inject constructor(
     /** shortcuts placed in any mode's layout, which is every one the system must keep pinned for home */
     val placedShortcutKeys: Flow<Set<ShortcutKey>> = dao.observeShortcutRows()
         .map { rows -> rows.mapNotNull { it.toModelOrNull()?.shortcutKey }.toSet() }
+
+    /** every shortcut a folder's swipe opens, in either mode's layout, for the pinned shortcuts page */
+    val folderSwipeUses: Flow<List<FolderSwipeUse>> = dao.observeSwipeRows()
+        .map { rows ->
+            rows.mapNotNull { it.toModelOrNull() }.flatMap { folder ->
+                SwipeDirection.entries.mapNotNull { direction ->
+                    (folder.swipeFor(direction) as? SwipeTarget.Shortcut)?.let { FolderSwipeUse(folder.customTitle, direction, it.key) }
+                }
+            }
+        }
 
     suspend fun isEmpty(): Boolean = placementLock.withLock { dao.count(seededActive().key) == 0 }
 
@@ -155,11 +168,49 @@ class WorkspaceRepository @Inject constructor(
         database.withTransaction {
             LayoutId.entries.flatMap { layout ->
                 val before = loadAll(layout)
-                if (before.none { it.shortcutKey == key }) return@flatMap emptyList()
-                writeDiff(before, normalizeLayout(before.filterNot { it.shortcutKey == key }), layout)
+                if (before.none { it.shortcutKey == key || key in it.swipeShortcuts }) return@flatMap emptyList()
+                // a folder swipe to the deleted shortcut is cleared, so the default home swipe applies again
+                val kept = before.filterNot { it.shortcutKey == key }.map { item ->
+                    if (key !in item.swipeShortcuts) {
+                        item
+                    } else {
+                        item.copy(
+                            swipeUp = item.swipeUp.takeUnless { it is SwipeTarget.Shortcut && it.key == key },
+                            swipeDown = item.swipeDown.takeUnless { it is SwipeTarget.Shortcut && it.key == key },
+                        )
+                    }
+                }
+                writeDiff(before, normalizeLayout(kept), layout)
             }
         }
     }
+
+    /**
+     * sets what a swipe on a folder opens, or clears it with a null target. false when the folder is
+     * gone, such as one emptied while its swipe picker was open.
+     */
+    suspend fun setFolderSwipe(folderId: Long, direction: SwipeDirection, target: SwipeTarget?): Boolean = placementLock.withLock {
+        val row = dao.getById(folderId)?.takeIf { it.type == ItemType.FOLDER.name } ?: return@withLock false
+        val encoded = target?.encode()
+        val next = when (direction) {
+            SwipeDirection.UP -> row.copy(swipeUp = encoded)
+            SwipeDirection.DOWN -> row.copy(swipeDown = encoded)
+        }
+        if (next != row) dao.update(next)
+        true
+    }
+
+    /** the folder now in [direction]'s target, for releasing a shortcut it replaces */
+    suspend fun folderSwipe(folderId: Long, direction: SwipeDirection): SwipeTarget? =
+        dao.getById(folderId)?.toModelOrNull()?.swipeFor(direction)
+
+    /** the shortcut ids of one package and profile that a folder swipe in either mode still needs pinned */
+    suspend fun folderSwipeShortcutIds(packageName: String, userSerial: Long): Set<String> =
+        loadEverywhere().asSequence()
+            .flatMap { it.swipeShortcuts }
+            .filter { it.packageName == packageName && it.userSerial == userSerial }
+            .map { it.shortcutId }
+            .toSet()
 
     /**
      * applies a drag and drop in one transaction, so a crash midway can never leave a folder
@@ -405,3 +456,6 @@ internal fun WorkspaceItem.isOfHiddenApp(hidden: Set<AppKey>): Boolean {
         ItemType.FOLDER -> false
     }
 }
+
+/** a folder swipe that opens a pinned shortcut; [folderName] is null for a folder never named */
+data class FolderSwipeUse(val folderName: String?, val direction: SwipeDirection, val shortcut: ShortcutKey)
