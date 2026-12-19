@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="drawer_search_hint">Search apps</string>
-    <string name="drawer_search_only_hint">Every app is on your home screen. Type to find one or search your device.</string>
+    <string name="drawer_search_only_title">Every app is on your home screen</string>
+    <string name="drawer_search_only_summary">Type to find one or search your device</string>
     <string name="drawer_add_to_home">Add to home screen</string>
     <string name="drawer_app_info">App info</string>
     <string name="drawer_rename">Rename</string>
@@ -19,7 +20,7 @@
     <string name="drawer_tab_work">Work</string>
     <string name="drawer_tab_private">Private</string>
     <string name="drawer_work_apps">Work apps</string>
-    <string name="drawer_work_paused_summary">Paused. Work apps cannot open or send notifications.</string>
+    <string name="drawer_work_paused_summary">Paused, so work apps cannot open or send notifications</string>
     <string name="drawer_private_space">Private space</string>
     <string name="drawer_private_lock">Lock</string>
     <string name="drawer_private_unlock">Unlock</string>

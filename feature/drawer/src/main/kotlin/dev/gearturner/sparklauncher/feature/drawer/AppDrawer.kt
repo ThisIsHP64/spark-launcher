@@ -129,8 +129,8 @@ import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 private val SearchBarInset = LauncherTokens.DrawerInset
 internal val DrawerCellPadding = 8.dp
 
-// the drawer's notes under the search bar sit further in than the bar so they read as text, not a control
-private val NoteSideInset = 32.dp
+// notes under the search bar take its width, as the rows in the grid do, and the drawer gap above
+private val DrawerNoteModifier = Modifier.padding(start = SearchBarInset, top = LauncherTokens.DrawerGap, end = SearchBarInset)
 
 
 // app cells take this from the sheet's edge and center their icons in what is left
@@ -334,23 +334,18 @@ fun AppDrawer(
                         .focusRequester(searchFocus),
                 )
                 if (searchOnly && state.query.isBlank()) {
-                    Text(
-                        text = stringResource(R.string.drawer_search_only_hint),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = NoteSideInset, top = LauncherTokens.DrawerGap, end = NoteSideInset),
+                    DrawerNoteRow(
+                        title = stringResource(R.string.drawer_search_only_title),
+                        summary = stringResource(R.string.drawer_search_only_summary),
+                        icon = SparkSymbols.Apps,
+                        modifier = DrawerNoteModifier,
                     )
                 }
                 if (state.shownEntries.isEmpty() && state.results.isEmpty && !state.webSearch && state.query.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.drawer_no_results, state.query),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = NoteSideInset, top = LauncherTokens.DrawerGap, end = NoteSideInset),
+                    DrawerNoteRow(
+                        title = stringResource(R.string.drawer_no_results, state.query),
+                        icon = SparkSymbols.Search,
+                        modifier = DrawerNoteModifier,
                     )
                 }
                 if (state.hasTabs) {
@@ -600,7 +595,10 @@ private fun LazyGridScope.leadingItems(
                     onInstall = viewModel::installPrivateApps,
                 )
             }
-            DrawerTab.PERSONAL -> Unit
+            DrawerTab.PERSONAL -> if (state.workSwitchOnPersonal) {
+                added += with(rhythm) { rows("work") }
+                added += workPauseRow(state.workPaused, viewModel::setWorkPaused)
+            }
         }
     }
     if (tab == DrawerTab.PERSONAL && state.privateSpaceFindable && namesPrivateSpace(state.query, privateSpaceName)) {

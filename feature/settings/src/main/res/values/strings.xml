@@ -79,8 +79,8 @@
     <string name="settings_hidden_apps_show_named_home_only">Show %1$s on the home screen</string>
     <string name="settings_home_mode_drawer">App drawer</string>
     <string name="settings_home_mode_home_only">All apps on home</string>
-    <string name="settings_home_mode_drawer_summary">Home holds apps you add. Swipe up for the app drawer.</string>
-    <string name="settings_home_mode_home_only_summary">All apps are shown on the home screen. Swipe up for search.</string>
+    <string name="settings_home_mode_drawer_summary">Home holds the apps you add, with the drawer a swipe up away</string>
+    <string name="settings_home_mode_home_only_summary">Every app on the home screen, with search a swipe up away</string>
     <string name="settings_section_layout">Layout</string>
     <string name="settings_section_grid">Grid and icon size</string>
     <string name="settings_section_labels">Labels and dots</string>
@@ -134,8 +134,8 @@
     <string name="settings_label_lines_two">Two</string>
     <string name="settings_drawer_labels">App labels</string>
     <string name="settings_drawer_labels_summary">Show app names under drawer icons</string>
-    <string name="settings_drawer_profile_tabs">Personal and work tabs</string>
-    <string name="settings_drawer_profile_tabs_summary">Show work apps on their own tab</string>
+    <string name="settings_drawer_profile_tabs">Separate work tab</string>
+    <string name="settings_drawer_profile_tabs_summary">Show work apps on their own tab, while private space always keeps its own</string>
     <string name="settings_drawer_fast_scroller">Fast scroller</string>
     <string name="settings_drawer_fast_scroller_summary">Drag along the drawer\'s edge to jump to a letter</string>
     <string name="settings_cancel">Cancel</string>
@@ -179,7 +179,7 @@
     <string name="settings_page_about_summary">Updates, version, credits, licenses</string>
     <string name="settings_about_app_name">Spark Launcher</string>
     <string name="settings_about_version">Version %1$s</string>
-    <string name="settings_about_tagline">A free, fast, privacy-oriented launcher for Android 12+.</string>
+    <string name="settings_about_tagline">A free, fast, privacy-oriented launcher for Android 12+</string>
     <string name="settings_about_updates">Updates</string>
     <string name="settings_about_check_updates">Check for updates</string>
     <string name="settings_about_check_updates_summary">Opens the releases page on GitHub</string>
@@ -189,7 +189,7 @@
     <string name="settings_about_author_role">Creator and developer</string>
     <string name="settings_about_legal">Privacy and licenses</string>
     <string name="settings_about_privacy">Private by design</string>
-    <string name="settings_about_privacy_summary">No ads, no tracking, and no internet access. Everything stays on this phone.</string>
+    <string name="settings_about_privacy_summary">No ads, no tracking, and no internet access, so everything stays on this phone</string>
     <string name="settings_about_license">License</string>
     <string name="settings_about_libraries">Open source licenses</string>
     <string name="settings_about_libraries_summary">The libraries Spark is built on</string>

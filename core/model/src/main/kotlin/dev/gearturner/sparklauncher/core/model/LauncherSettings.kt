@@ -106,7 +106,7 @@ data class LauncherSettings(
     /** shows how many notifications in place of the plain dot; only matters while dots are on */
     val notificationCounts: Boolean = false,
     val showDrawerLabels: Boolean = true,
-    /** splits the drawer into personal and work tabs; only matters while a work profile exists */
+    /** gives work apps their own drawer tab; only matters while a work profile exists, and private space keeps its tab either way */
     val drawerProfileTabs: Boolean = true,
     /** a letter strip along the drawer's edge for jumping through the alphabetical list */
     val drawerFastScroller: Boolean = true,

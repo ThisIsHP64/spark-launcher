@@ -80,6 +80,15 @@ class ProfileTabsTest {
     }
 
     @Test
+    fun theWorkAppsSwitchLeadsTheMergedListOnlyWithTabsOff() {
+        val work = ProfileState(serial = 10, kind = ProfileKind.WORK, paused = false)
+        val merged = DrawerUiState(workProfile = work, tabs = listOf(DrawerTab.PERSONAL))
+        assertTrue(merged.workSwitchOnPersonal)
+        assertFalse(merged.copy(tabs = listOf(DrawerTab.PERSONAL, DrawerTab.WORK)).workSwitchOnPersonal)
+        assertFalse(DrawerUiState().workSwitchOnPersonal)
+    }
+
+    @Test
     fun withTabsOffSearchCoversBothProfiles() {
         val lists = profileLists(listOf(chrome, workChrome, maps, slack), "chr", tabs = false)
         assertEquals(setOf(chrome, workChrome), lists.personal.toSet())

@@ -99,6 +99,9 @@ data class DrawerUiState(
 
     val privateLocked: Boolean get() = privateProfile?.paused == true
 
+    /** with tabs turned off the work apps switch leads the merged list, so pausing work never needs a tab */
+    val workSwitchOnPersonal: Boolean get() = workProfile != null && DrawerTab.WORK !in tabs
+
     /**
      * private space hidden while locked has no tab, so searching for it by name is the only way back in,
      * as the system asks of launchers

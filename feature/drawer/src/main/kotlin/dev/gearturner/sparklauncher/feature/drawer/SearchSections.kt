@@ -166,6 +166,24 @@ private fun ResultRow(
     }
 }
 
+/**
+ * a note under the search bar, boxed like the rows below it so the page reads as one set of rows. it
+ * takes no touch, so it carries no press feedback and talkback reads it as plain text.
+ */
+@Composable
+internal fun DrawerNoteRow(title: String, icon: ImageVector, modifier: Modifier = Modifier, summary: String? = null) {
+    SegmentedListItem(
+        shapes = steadyShapes(0, 1),
+        colors = LauncherTokens.drawerRowColors(),
+        modifier = modifier,
+        leadingContent = { VectorIcon(icon) },
+        supportingContent = summary?.let { text -> { Text(text) } },
+    ) {
+        // a long query must not push the note past a couple of lines
+        Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 internal fun VectorIcon(icon: ImageVector) {
     Box(
