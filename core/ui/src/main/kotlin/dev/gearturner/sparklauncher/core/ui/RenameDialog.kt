@@ -1,14 +1,12 @@
 package dev.gearturner.sparklauncher.core.ui
 
-import androidx.compose.material3.MaterialTheme
+import dev.gearturner.sparklauncher.core.design.SparkTextField
 import dev.gearturner.sparklauncher.core.design.SparkTokens
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,13 +43,11 @@ fun RenameDialog(
         containerColor = SparkTokens.PageColor,
         title = { Text(stringResource(R.string.ui_rename_title)) },
         text = {
-            OutlinedTextField(
+            SparkTextField(
                 state = state,
-                label = { Text(stringResource(R.string.ui_rename_hint)) },
-                lineLimits = TextFieldLineLimits.SingleLine,
+                placeholder = stringResource(R.string.ui_rename_hint),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 onKeyboardAction = { onConfirm(state.text.toString().ifBlank { null }) },
-                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.focusRequester(focus),
             )
         },

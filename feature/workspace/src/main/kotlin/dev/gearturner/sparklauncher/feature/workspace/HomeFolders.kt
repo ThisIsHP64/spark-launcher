@@ -1,5 +1,12 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.animation.animateColorAsState
+import dev.gearturner.sparklauncher.core.design.SparkFieldShape
+import dev.gearturner.sparklauncher.core.design.SparkFieldColor
+import dev.gearturner.sparklauncher.core.design.SparkTokens
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.animation.core.AnimationSpec
 import dev.gearturner.sparklauncher.core.design.LauncherTokens
@@ -38,7 +45,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -147,6 +153,7 @@ internal fun FolderPreview(folder: FolderTile, iconSize: Dp) {
  * home. while that happens the panel stays composed but invisible, because removing it would end
  * the drag the app started.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FolderOverlay(
     folder: FolderTile,
@@ -175,6 +182,11 @@ internal fun FolderOverlay(
     val defaultName = stringResource(R.string.workspace_folder_default_name)
     val nameState = rememberTextFieldState(folder.name.orEmpty())
     val nameFocus = remember { FocusRequester() }
+    var nameFocused by remember { mutableStateOf(false) }
+    // editing lasts as long as the keyboard: hiding it with a swipe or back ends the edit, so the
+    // pill never lingers over a name that is no longer being typed
+    val imeVisible = WindowInsets.isImeVisible
+    var imeShownForName by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     fun saveName() {
@@ -195,6 +207,17 @@ internal fun FolderOverlay(
             launch { progress.animateTo(0f, motion.fastSpatialSpec()) }
         }
         onClose()
+    }
+    LaunchedEffect(imeVisible, nameFocused) {
+        when {
+            !nameFocused -> imeShownForName = false
+            imeVisible -> imeShownForName = true
+            imeShownForName -> {
+                imeShownForName = false
+                focusManager.clearFocus()
+                saveName()
+            }
+        }
     }
     LaunchedEffect(request.editName) {
         if (!request.editName) return@LaunchedEffect
@@ -269,7 +292,8 @@ internal fun FolderOverlay(
                     alpha = if (draggingOut) 0f else fade.value
                     transformOrigin = placement.pivot()
                 }
-                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.extraLarge)
+                // the dialogs' color and corners, since an open folder floats over home as a dialog does
+                .background(SparkTokens.PageColor, MaterialTheme.shapes.extraLarge)
                 // taps inside the panel must not fall through to the scrim and close it
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     focusManager.clearFocus()
@@ -279,6 +303,14 @@ internal fun FolderOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val nameLabel = stringResource(R.string.workspace_a11y_folder_name)
+            // the field's pill fades in only while editing, so a folder at rest shows just its name
+            val fieldColor = SparkFieldColor
+            val pill by animateColorAsState(
+                targetValue = if (nameFocused) fieldColor else fieldColor.copy(alpha = 0f),
+                // the panel's own fade speed, slow enough to read as a fade rather than a cut
+                animationSpec = motion.defaultEffectsSpec(),
+                label = "folder_name_pill",
+            )
             BasicTextField(
                 state = nameState,
                 lineLimits = TextFieldLineLimits.SingleLine,
@@ -293,7 +325,13 @@ internal fun FolderOverlay(
                     saveName()
                 },
                 decorator = { field ->
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(pill, SparkFieldShape)
+                            .padding(horizontal = NAME_PILL_PADDING),
+                    ) {
                         // an unnamed folder shows its default name as a hint, so tapping it reads as renaming
                         if (nameState.text.isEmpty()) {
                             Text(
@@ -310,6 +348,7 @@ internal fun FolderOverlay(
                 modifier = Modifier
                     .size(width = cellWidth * columns, height = NAME_HEIGHT)
                     .focusRequester(nameFocus)
+                    .onFocusChanged { nameFocused = it.isFocused }
                     .semantics { contentDescription = nameLabel },
             )
             FolderGrid(
@@ -326,7 +365,14 @@ internal fun FolderOverlay(
                 viewModel = viewModel,
                 onGridBounds = { drag.geometry.gridBounds = it },
             )
-            if (pages > 1) PageDots(paging, pages)
+            PageIndicator(
+                pageCount = pages,
+                currentPage = paging.currentPage,
+                position = { paging.offset / paging.pageWidth },
+                active = MaterialTheme.colorScheme.primary,
+                track = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(top = 12.dp).size(width = cellWidth * columns, height = PAGE_DOT_SIZE),
+            )
         }
     }
 }
@@ -444,16 +490,6 @@ private class FolderPaging(private val scope: CoroutineScope, private val settle
     }
 }
 
-@Composable
-private fun PageDots(paging: FolderPaging, pages: Int) {
-    Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(pages) { index ->
-            val color = if (index == paging.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-            Box(modifier = Modifier.size(6.dp).background(color, CircleShape))
-        }
-    }
-}
-
 /**
  * keeps [drag] in step with a drag that started in this folder, or with an app from outside held
  * over it: the hovered slot, or that it left. an outside app that leaves closes the folder, since
@@ -557,4 +593,6 @@ private val MIN_CELL_WIDTH = 76.dp
 private val LABEL_SPACE = 32.dp
 private val LINE_HEIGHT = 16.dp
 private val NAME_HEIGHT = 48.dp
+private val NAME_PILL_PADDING = 16.dp
+private val PAGE_DOT_SIZE = 6.dp
 private val EXIT_SLACK = 24.dp

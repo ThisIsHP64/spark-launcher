@@ -39,24 +39,41 @@ internal fun indicatorSpan(position: Float, pageCount: Int): Pair<Float, Float> 
     return start to end
 }
 
+/** home's indicator, white so it shows on any wallpaper */
 @Composable
 internal fun PageIndicator(pagerState: PagerState) {
-    if (pagerState.pageCount <= 1) return
-    val description = stringResource(
-        R.string.workspace_page_indicator,
-        pagerState.currentPage + 1,
-        pagerState.pageCount,
-    )
     // read lazily so swiping redraws the pill without recomposing the home screen every frame
-    val position = { pagerState.currentPage + pagerState.currentPageOffsetFraction }
+    PageIndicator(
+        pageCount = pagerState.pageCount,
+        currentPage = pagerState.currentPage,
+        position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+        active = Color.White,
+        track = Color.White.copy(alpha = TrackAlpha),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    )
+}
+
+/**
+ * dots with a pill that stretches toward the next page as it swipes, shared by home and folders so
+ * paging reads the same in both. [position] is read while drawing, so a swipe only redraws it.
+ */
+@Composable
+internal fun PageIndicator(
+    pageCount: Int,
+    currentPage: Int,
+    position: () -> Float,
+    active: Color,
+    track: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (pageCount <= 1) return
+    val description = stringResource(R.string.workspace_page_indicator, currentPage + 1, pageCount)
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
+        modifier = modifier
             .height(DotSize)
             .semantics { contentDescription = description }
             .drawBehind {
-                val count = pagerState.pageCount
+                val count = pageCount
                 val dot = DotSize.toPx()
                 val pitch = dot + DotGap.toPx()
                 val left = (size.width - (count * dot + (count - 1) * DotGap.toPx())) / 2f
@@ -66,12 +83,12 @@ internal fun PageIndicator(pagerState: PagerState) {
                 fun x(l: Float, r: Float) = if (rtl) size.width - r else l
                 repeat(count) { i ->
                     val l = left + i * pitch
-                    drawRoundRect(Color.White.copy(alpha = TrackAlpha), Offset(x(l, l + dot), 0f), Size(dot, dot), corner)
+                    drawRoundRect(track, Offset(x(l, l + dot), 0f), Size(dot, dot), corner)
                 }
                 val (start, end) = indicatorSpan(position(), count)
                 val l = left + start * pitch
                 val r = left + end * pitch + dot
-                drawRoundRect(Color.White, Offset(x(l, r), 0f), Size(r - l, dot), corner)
+                drawRoundRect(active, Offset(x(l, r), 0f), Size(r - l, dot), corner)
             },
     )
 }

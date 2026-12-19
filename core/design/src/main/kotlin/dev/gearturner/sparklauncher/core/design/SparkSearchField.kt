@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -20,6 +21,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -27,6 +29,47 @@ import androidx.compose.ui.unit.dp
 
 /** the search field's height, which the drawer also rounds its sheet corners from */
 val SparkSearchFieldHeight: Dp = 56.dp
+
+/** the shape every spark text field takes: a pill */
+val SparkFieldShape: Shape = CircleShape
+
+/** the fill every spark text field takes, a step above the page and dialog colors so it reads as a field */
+val SparkFieldColor: Color
+    @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest
+
+/**
+ * the one text field for typing a name, the same filled pill as [SparkSearchField] without the
+ * glyph or clear button. [placeholder] shows while it is empty.
+ */
+@Composable
+fun SparkTextField(
+    state: TextFieldState,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
+    TextField(
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        placeholder = { Text(placeholder) },
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        shape = SparkFieldShape,
+        colors = fieldColors(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SparkSearchFieldHeight),
+    )
+}
+
+@Composable
+private fun fieldColors() = TextFieldDefaults.colors(
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    focusedContainerColor = SparkFieldColor,
+    unfocusedContainerColor = SparkFieldColor,
+)
 
 /**
  * how far the search glass moves right so the space on either side of it looks even. the eye
@@ -47,7 +90,6 @@ fun SparkSearchField(
     modifier: Modifier = Modifier,
     onSubmit: (() -> Unit)? = null,
 ) {
-    val container = MaterialTheme.colorScheme.surfaceContainerHighest
     TextField(
         state = state,
         lineLimits = TextFieldLineLimits.SingleLine,
@@ -64,13 +106,8 @@ fun SparkSearchField(
         },
         keyboardOptions = KeyboardOptions(imeAction = if (onSubmit != null) ImeAction.Go else ImeAction.Done),
         onKeyboardAction = onSubmit?.let { submit -> { submit() } },
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            focusedContainerColor = container,
-            unfocusedContainerColor = container,
-        ),
+        shape = SparkFieldShape,
+        colors = fieldColors(),
         modifier = modifier
             .fillMaxWidth()
             .height(SparkSearchFieldHeight),
