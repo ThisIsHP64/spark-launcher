@@ -1,3 +1,7 @@
+// the row builders are lowercase on purpose: like item {} in a lazy list they read as a description of
+// the group's rows, not as standalone components
+@file:Suppress("ComposableNaming")
+
 package dev.gearturner.sparklauncher.core.design
 
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +72,8 @@ fun SparkGroup(build: @Composable SparkGroupScope.() -> Unit) {
 }
 
 /** every group row takes at least the language's row height */
+// one shared modifier rows start from, not a factory chained onto a caller's modifier
+@Suppress("ModifierFactoryExtensionFunction")
 val RowModifier: Modifier
     @Composable get() = Modifier.heightIn(min = SparkTokens.RowMinHeight)
 

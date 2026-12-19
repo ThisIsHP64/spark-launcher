@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
-import android.os.Build
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
@@ -76,7 +75,7 @@ class WidgetRepository @Inject constructor(
     fun toProvider(info: AppWidgetProviderInfo, createScreens: Set<ComponentName> = createScreens()): WidgetProvider {
         val density = context.resources.displayMetrics.density
         fun dp(px: Int) = if (px <= 0) 0f else px / density
-        val features = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info.widgetFeatures else 0
+        val features = info.widgetFeatures
         val optional = features and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
         val reconfigurable = features and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
         val hidden = features and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER != 0
@@ -109,6 +108,8 @@ class WidgetRepository @Inject constructor(
      * setup screens that answer the launcher create action. pixel launcher shows these as a create
      * button in place of the hidden widget, and opens them through the normal widget setup flow.
      */
+    // the create action is declared in the manifest's queries
+    @Suppress("QueryPermissionsNeeded")
     private fun createScreens(): Set<ComponentName> = try {
         context.packageManager.queryIntentActivities(Intent(ACTION_CREATE_WIDGET), 0)
             .mapTo(HashSet()) { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }

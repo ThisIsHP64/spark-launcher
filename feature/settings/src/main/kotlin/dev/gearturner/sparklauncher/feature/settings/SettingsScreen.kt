@@ -335,6 +335,8 @@ private fun LazyListScope.mainPage(open: (SettingsPage) -> Unit, onOpenHidden: (
 }
 
 /** a top level row that opens one section page */
+// lowercase like the design module's row builders it sits beside
+@Suppress("ComposableNaming")
 @Composable
 private fun SparkGroupScope.section(
     @StringRes title: Int,
@@ -887,6 +889,8 @@ private fun IconShapeRow(selected: IconShape, onSelect: (IconShape) -> Unit) {
 }
 
 /** the icon pack choice as a segment that opens the pack picker */
+// lowercase like the design module's row builders it sits beside
+@Suppress("ComposableNaming")
 @Composable
 private fun SparkGroupScope.iconPackLink(selected: String?, viewModel: SettingsViewModel) = entry { shapes ->
     IconPackRow(selected, viewModel, shapes)

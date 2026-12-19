@@ -207,6 +207,8 @@ internal class MenuStyle(
     val tiled: Boolean,
 ) {
     /** the fill a row draws under itself; only tiled rows have one, joined rows show their group's */
+    // a style's value for one row, meant to be chained by the row itself, not a modifier factory
+    @Suppress("ModifierFactoryExtensionFunction")
     fun rowFill(shape: Shape): Modifier = if (tiled) Modifier.background(container, shape) else Modifier
 }
 

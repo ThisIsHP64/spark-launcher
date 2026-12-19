@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.core.theme
 
+import androidx.compose.runtime.mutableDoubleStateOf
 import android.app.WallpaperColors
 import android.app.UiModeManager
 import android.app.WallpaperManager
@@ -112,7 +113,7 @@ private fun rememberSystemContrast(): Double {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return contrastLevel(Build.VERSION.SDK_INT) { 0f }
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(UiModeManager::class.java) } ?: return 0.0
-    var level by remember(manager) { mutableStateOf(contrastLevel(Build.VERSION.SDK_INT) { manager.contrast }) }
+    var level by remember(manager) { mutableDoubleStateOf(contrastLevel(Build.VERSION.SDK_INT) { manager.contrast }) }
     DisposableEffect(manager) {
         val listener = UiModeManager.ContrastChangeListener { changed ->
             level = contrastLevel(Build.VERSION.SDK_INT) { changed }

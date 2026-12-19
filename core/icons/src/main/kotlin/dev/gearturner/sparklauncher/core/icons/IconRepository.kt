@@ -1,10 +1,10 @@
 package dev.gearturner.sparklauncher.core.icons
 
+import androidx.core.graphics.drawable.toDrawable
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Process
 import android.util.Log
@@ -217,7 +217,7 @@ class IconRepository @Inject constructor(
     private fun density(): Int = context.resources.displayMetrics.densityDpi
 
     private fun applyProfileBadge(bitmap: Bitmap, user: android.os.UserHandle): Bitmap {
-        val badged = context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, bitmap), user)
+        val badged = context.packageManager.getUserBadgedIcon(bitmap.toDrawable(context.resources), user)
         val out = createBitmap(bitmap.width, bitmap.height)
         badged.setBounds(0, 0, out.width, out.height)
         badged.draw(Canvas(out))

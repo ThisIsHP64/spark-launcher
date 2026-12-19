@@ -83,12 +83,31 @@
     <string name="settings_section_layout">Layout</string>
     <string name="settings_section_grid">Grid and icon size</string>
     <string name="settings_section_labels">Labels and dots</string>
-    <string name="settings_grid_preview">Grid of %1$d columns by %2$d rows with %3$d dock icons</string>
+    <!-- the three counts are filled in from the plurals below, so each one agrees with its own number -->
+    <string name="settings_grid_preview">Grid of %1$s by %2$s with %3$s</string>
+    <plurals name="settings_preview_columns">
+        <item quantity="one">%1$d column</item>
+        <item quantity="other">%1$d columns</item>
+    </plurals>
+    <plurals name="settings_preview_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <plurals name="settings_preview_dock_icons">
+        <item quantity="one">%1$d dock icon</item>
+        <item quantity="other">%1$d dock icons</item>
+    </plurals>
     <string name="settings_grid_for_compact">For phone sized screens, including a closed foldable</string>
     <string name="settings_grid_for_large">For large screens, such as an open foldable or a tablet</string>
-    <string name="settings_drawer_preview">Drawer of %1$d columns</string>
+    <plurals name="settings_drawer_preview">
+        <item quantity="one">Drawer of %1$d column</item>
+        <item quantity="other">Drawer of %1$d columns</item>
+    </plurals>
     <string name="settings_drawer_preview_tabs">Personal and work tabs at the top</string>
-    <string name="settings_drawer_preview_labels">Drawer of %1$d columns with labels</string>
+    <plurals name="settings_drawer_preview_labels">
+        <item quantity="one">Drawer of %1$d column with labels</item>
+        <item quantity="other">Drawer of %1$d columns with labels</item>
+    </plurals>
     <string name="settings_columns">Columns</string>
     <string name="settings_rows">Rows</string>
     <string name="settings_dock">Dock icons</string>

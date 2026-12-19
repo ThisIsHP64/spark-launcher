@@ -1,5 +1,9 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import dev.gearturner.sparklauncher.core.design.SparkFieldColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -16,7 +20,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,9 +63,10 @@ internal fun previewIconDiameter(scale: Float, previewWidth: Float, screenWidthD
 /** a phone shaped frame at the screen's own proportions; [draw] gets the real screen width in dp */
 @Composable
 private fun PreviewPhone(description: String, draw: DrawScope.(screenWidthDp: Float) -> Unit) {
-    val config = LocalConfiguration.current
-    val screenWidthDp = config.screenWidthDp.toFloat()
-    val aspect = screenWidthDp / config.screenHeightDp.coerceAtLeast(1)
+    // the window rather than the whole display, so split screen and an open foldable sketch the shape spark really gets
+    val window = LocalWindowInfo.current.containerSize
+    val screenWidthDp = with(LocalDensity.current) { window.width.toDp().value }
+    val aspect = window.width.toFloat() / window.height.coerceAtLeast(1)
     val frame = MaterialTheme.colorScheme.surfaceContainerHighest
     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         Canvas(
@@ -108,7 +115,12 @@ internal fun GridPreview(grid: GridProfile, showLabels: Boolean, iconScale: Floa
     val dot = MaterialTheme.colorScheme.primary
     val dockDot = MaterialTheme.colorScheme.tertiary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    val description = stringResource(R.string.settings_grid_preview, grid.homeColumns, grid.homeRows, grid.dockSlots)
+    val description = stringResource(
+        R.string.settings_grid_preview,
+        pluralStringResource(R.plurals.settings_preview_columns, grid.homeColumns, grid.homeColumns),
+        pluralStringResource(R.plurals.settings_preview_rows, grid.homeRows, grid.homeRows),
+        pluralStringResource(R.plurals.settings_preview_dock_icons, grid.dockSlots, grid.dockSlots),
+    )
     PreviewPhone(description) { screenWidthDp ->
         val unit = size.width / screenWidthDp
         val diameter = previewIconDiameter(iconScale, size.width, screenWidthDp)
@@ -142,29 +154,50 @@ internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, 
     // the drawer as it looks with no blur behind it: its opaque sheet and the search field's own fill
     val searchBar = SparkFieldColor
     val tabsNote = stringResource(R.string.settings_drawer_preview_tabs)
-    val description = stringResource(
-        if (showLabels) R.string.settings_drawer_preview_labels else R.string.settings_drawer_preview,
+    val description = pluralStringResource(
+        if (showLabels) R.plurals.settings_drawer_preview_labels else R.plurals.settings_drawer_preview,
+        columns,
         columns,
     ).let { if (showTabs) "$it. $tabsNote" else it }
     val activeTab = MaterialTheme.colorScheme.primaryContainer
     val sheet = MaterialTheme.colorScheme.surfaceContainerLow
+    val statusBarDp = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp().value }
     PreviewPhone(description) { screenWidthDp ->
         val unit = size.width / screenWidthDp
         val diameter = previewIconDiameter(iconScale, size.width, screenWidthDp)
-        // the sheet fills a phone; on a wide screen it is a narrower sheet centered over home
+        // the sheet fills a phone; on a wide screen it is a narrower sheet centered over home that
+        // starts below the status bar, rounds only its top corners, and runs off the bottom edge
+        val narrow = screenWidthDp > LargeSheetMaxWidth.value
         val sheetWidth = minOf(screenWidthDp, LargeSheetMaxWidth.value) * unit
         val sheetLeft = (size.width - sheetWidth) / 2f
-        drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(SCREEN_CORNER_DP * unit))
+        val sheetTop = if (narrow) statusBarDp * unit else 0f
+        // the floating sheet's top corners match the screen's, both concentric with the search bar
+        val corner = CornerRadius(SCREEN_CORNER_DP * unit)
+        val sheetShape = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    left = sheetLeft,
+                    top = sheetTop,
+                    right = sheetLeft + sheetWidth,
+                    bottom = size.height,
+                    topLeftCornerRadius = corner,
+                    topRightCornerRadius = corner,
+                    bottomRightCornerRadius = if (narrow) CornerRadius.Zero else corner,
+                    bottomLeftCornerRadius = if (narrow) CornerRadius.Zero else corner,
+                ),
+            )
+        }
+        drawPath(sheetShape, sheet)
         val side = DRAWER_SIDE_PADDING_DP * unit
         val inset = SEARCH_INSET_DP * unit
         val barHeight = SEARCH_BAR_DP * unit
         drawRoundRect(
             searchBar,
-            topLeft = Offset(sheetLeft + inset, inset),
+            topLeft = Offset(sheetLeft + inset, sheetTop + inset),
             size = Size(sheetWidth - inset * 2f, barHeight),
             cornerRadius = CornerRadius(barHeight / 2f),
         )
-        var gridTop = inset + barHeight + inset
+        var gridTop = sheetTop + inset + barHeight + inset
         if (showTabs) {
             // the personal tab is drawn selected, as the drawer always opens on it
             val tabsLeft = sheetLeft + inset

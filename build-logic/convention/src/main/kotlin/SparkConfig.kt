@@ -13,6 +13,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 // single source of truth for sdk levels so every module agrees
 object SparkConfig {
     const val COMPILE_SDK = 37
+    // compose from the 2026.12 bom needs the 37.1 minor release or later; 37.2 is the newest installed
+    const val COMPILE_SDK_MINOR = 2
     const val TARGET_SDK = 37
     // android 12 gives native wallpaper colors and the modern widget sizing apis
     const val MIN_SDK = 31
@@ -25,7 +27,9 @@ internal val Project.libs: VersionCatalog
 
 internal fun Project.configureAndroidCommon(extension: CommonExtension) {
     extension.apply {
-        compileSdk = SparkConfig.COMPILE_SDK
+        compileSdk {
+            version = release(SparkConfig.COMPILE_SDK) { minorApiLevel = SparkConfig.COMPILE_SDK_MINOR }
+        }
         defaultConfig.minSdk = SparkConfig.MIN_SDK
         compileOptions.sourceCompatibility = SparkConfig.JAVA_VERSION
         compileOptions.targetCompatibility = SparkConfig.JAVA_VERSION

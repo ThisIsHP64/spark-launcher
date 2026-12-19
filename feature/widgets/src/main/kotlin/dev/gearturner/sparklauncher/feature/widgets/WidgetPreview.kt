@@ -1,9 +1,10 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
+import android.annotation.SuppressLint
+import androidx.compose.ui.platform.LocalConfiguration
 import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import android.appwidget.AppWidgetHostView
 import android.content.Context
-import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.widget.RemoteViews
@@ -45,7 +46,7 @@ fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: 
             .clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
-        val layoutId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) provider.info.previewLayout else 0
+        val layoutId = provider.info.previewLayout
         if (layoutId != 0) {
             AndroidView(
                 factory = { context ->
@@ -85,6 +86,8 @@ fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: 
  * a preview is only a picture, so its buttons must never fire. intercepting stops every child from
  * seeing a touch, and not handling it lets the card's own tap and drag gestures still receive it.
  */
+// the view never handles a tap itself, so there is no click for accessibility services to perform
+@SuppressLint("ClickableViewAccessibility")
 private class InertHostView(context: Context) : AppWidgetHostView(context) {
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true
 
@@ -94,8 +97,9 @@ private class InertHostView(context: Context) : AppWidgetHostView(context) {
 @Composable
 fun rememberPreviewImage(provider: WidgetProvider): ImageBitmap? {
     val context = LocalContext.current
-    val density = remember(context) { context.resources.displayMetrics.densityDpi }
-    return produceState<ImageBitmap?>(null, provider.key) {
+    // from the composition's configuration, so a display size change reloads previews at the new density
+    val density = LocalConfiguration.current.densityDpi
+    return produceState<ImageBitmap?>(null, provider.key, density) {
         value = withContext(Dispatchers.IO) {
             try {
                 (provider.info.loadPreviewImage(context, density) ?: provider.info.loadIcon(context, density))

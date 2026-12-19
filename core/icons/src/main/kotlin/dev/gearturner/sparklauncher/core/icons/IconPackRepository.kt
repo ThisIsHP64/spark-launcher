@@ -55,6 +55,8 @@ class IconPackRepository @Inject constructor(
     private class LoadedPack(val resources: Resources, val filter: AppFilter)
 
     /** every installed app that declares itself an icon pack for any of the common launchers */
+    // every pack action is declared in the manifest's queries
+    @Suppress("QueryPermissionsNeeded")
     suspend fun installedPacks(): List<IconPackInfo> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         PACK_ACTIONS.flatMap { action ->

@@ -38,9 +38,9 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
-        <!-- icon packs register these so launchers can list them, even packs with no launcher icon -->
         <!-- contact search reads names through the system contacts provider when turned on -->
         <provider android:authorities="com.android.contacts" />
+        <!-- icon packs register these so launchers can list them, even packs with no launcher icon -->
         <intent>
             <action android:name="org.adw.launcher.THEMES" />
         </intent>

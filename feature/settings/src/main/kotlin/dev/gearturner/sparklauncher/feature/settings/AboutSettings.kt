@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import androidx.core.net.toUri
 import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import dev.gearturner.sparklauncher.core.design.LogoFill
 import dev.gearturner.sparklauncher.core.design.SparkTokens
@@ -21,7 +22,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
-import android.net.Uri
 import android.util.Log
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
@@ -274,7 +274,7 @@ internal fun BrandHeader(showDetails: Boolean) {
 
 /** the app has no internet access of its own, so updates are checked by handing the page to the browser */
 private fun openReleasesPage(context: Context, onNoBrowser: () -> Unit) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val intent = Intent(Intent.ACTION_VIEW, RELEASES_URL.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {

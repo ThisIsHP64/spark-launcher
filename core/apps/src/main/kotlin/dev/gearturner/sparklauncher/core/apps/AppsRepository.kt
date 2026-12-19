@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.core.apps
 
+import androidx.core.net.toUri
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -166,7 +167,7 @@ class AppsRepository @Inject constructor(
             Intent(Intent.ACTION_DIAL),
             Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING),
             // the browser category rarely has a default, but https links always resolve to the default browser
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
+            Intent(Intent.ACTION_VIEW, "https://example.com".toUri()),
             Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
         )
         return roleIntents.mapNotNull { intent ->
@@ -179,6 +180,8 @@ class AppsRepository @Inject constructor(
      * returns the default handler, or the only preinstalled handler when no default was chosen,
      * so a second camera app from the store does not leave the dock slot empty.
      */
+    // the manifest's queries declare the dial, camera, and https intents, and messaging apps are visible as launchable apps
+    @Suppress("QueryPermissionsNeeded")
     private fun resolveRolePackage(intent: Intent): String? {
         val pm = context.packageManager
         val resolved = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
@@ -234,6 +237,8 @@ class AppsRepository @Inject constructor(
             addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
         }
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        // below api 33 the flag is ignored, and these broadcasts come only from the system on every version
+        @Suppress("InlinedApi")
         context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         trySend(Unit)
         awaitClose {
