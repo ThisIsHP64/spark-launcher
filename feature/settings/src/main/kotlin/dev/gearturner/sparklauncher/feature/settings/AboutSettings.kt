@@ -10,12 +10,11 @@ import dev.gearturner.sparklauncher.core.design.info
 import dev.gearturner.sparklauncher.core.design.SparkSectionHeader
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -174,56 +173,52 @@ private fun readLicense(resources: Resources, kind: LicenseKind): List<String> =
 }
 
 /**
- * spark's glyph on its own, the ring and the spark leaving it, in the theme's primary color or the
- * launcher icon's fire gradient, per the design choices in effect. it is drawn from the same
- * coordinates as art/spark-launcher-icon.svg, cropped to the glyph's 50 unit square, so the two
- * never drift apart in shape.
+ * spark's glyph on its own, the app tile cut into an s with a spark hole at the end of each slit, in
+ * the theme's primary color or the launcher icon's fire gradient, per the design choices in effect.
+ * the slits and holes stay clear so the page shows through them, as the gradient does on the icon.
  */
 @Composable
 internal fun SparkGlyph(size: Dp, modifier: Modifier = Modifier) {
     val primary = MaterialTheme.colorScheme.primary
     val gradient = SparkTokens.Choices.logoFill == LogoFill.Fire
+    val outline = remember { PathParser().parsePathString(GLYPH_PATH).toPath() }
     Canvas(modifier = modifier.size(size)) {
         val unit = this.size.minDimension / GLYPH_SPAN
+        // the brush is read in icon units too, since it is drawn inside the same transform as the path
         val fill = if (gradient) {
-            // the launcher icon's fire, corner to corner
+            // the launcher icon's fire, corner to corner across the tile
             Brush.linearGradient(
                 0f to Color(0xFFFFC233),
                 0.5f to Color(0xFFFF6B1A),
                 1f to Color(0xFFD3300C),
-                start = Offset.Zero,
-                end = Offset(this.size.width, this.size.height),
+                start = Offset(GLYPH_LEFT, GLYPH_TOP),
+                end = Offset(GLYPH_LEFT + GLYPH_SPAN, GLYPH_TOP + GLYPH_SPAN),
             )
         } else {
             SolidColor(primary)
         }
-        fun at(x: Float, y: Float) = Offset((x - GLYPH_LEFT) * unit, (y - GLYPH_TOP) * unit)
-        val radius = RING_RADIUS * unit
-        // the ring opens between 80 and 10 degrees above the right, where the spark escapes
-        drawArc(
-            brush = fill,
-            startAngle = -10f,
-            sweepAngle = 290f,
-            useCenter = false,
-            topLeft = at(RING_X, RING_Y) - Offset(radius, radius),
-            size = Size(radius * 2, radius * 2),
-            style = Stroke(width = RING_STROKE * unit, cap = StrokeCap.Round),
-        )
-        drawCircle(brush = fill, radius = SPARK_RADIUS * unit, center = at(SPARK_X, SPARK_Y))
+        withTransform({
+            scale(unit, unit, pivot = Offset.Zero)
+            translate(-GLYPH_LEFT, -GLYPH_TOP)
+        }) {
+            drawPath(outline, fill)
+        }
     }
 }
 
-// glyph geometry on the 108 unit adaptive icon canvas, matching the svg
-private const val GLYPH_LEFT = 27.5f
-private const val GLYPH_TOP = 31.5f
-private const val GLYPH_SPAN = 50f
-private const val RING_X = 51.5f
-private const val RING_Y = 57.5f
-private const val RING_RADIUS = 20f
-private const val RING_STROKE = 8f
-private const val SPARK_X = 72f
-private const val SPARK_Y = 37f
-private const val SPARK_RADIUS = 5.5f
+/**
+ * the tile's outline on the 108 unit adaptive icon canvas, copied from ic_launcher_foreground.xml and
+ * art/spark-launcher-icon.svg so all three draw one shape; the slits are traced into the outline, so
+ * no edge has to meet another
+ */
+private const val GLYPH_PATH =
+    "M40,30 H68 A10,10 0 0 1 78,40 V41 H52.6 A5.5,5.5 0 1 0 52.6,48 H78 V68 A10,10 0 0 1 68,78 " +
+        "H40 A10,10 0 0 1 30,68 V67 H55.4 A5.5,5.5 0 1 0 55.4,60 H30 V40 A10,10 0 0 1 40,30 Z"
+
+// the tile's square on that canvas, which the glyph is cropped to
+private const val GLYPH_LEFT = 30f
+private const val GLYPH_TOP = 30f
+private const val GLYPH_SPAN = 48f
 
 /** spark's icon and name; the about page ([showDetails]) centers them above the version and tagline, the main page stacks a left aligned logo over a large title */
 @Composable

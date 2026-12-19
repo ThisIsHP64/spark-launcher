@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="art/spark-launcher-icon.svg" alt="The Spark Launcher icon: a white ring open toward the upper right with a spark leaving through the opening, on a flame gradient" width="128" height="128">
+  <img src="art/spark-launcher-icon.svg" alt="The Spark Launcher icon: a white rounded tile cut into an S by two slits, each ending in a round hole, on an orange gradient" width="128" height="128">
 </p>
 
 <h1 align="center">Spark Launcher</h1>

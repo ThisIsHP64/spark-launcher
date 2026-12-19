@@ -11,8 +11,7 @@
   </defs>
   <!-- rounded so the readme shows it as an app icon; the adaptive icon draws its own mask on the phone -->
   <rect width="108" height="108" rx="24" fill="url(#fire)"/>
-  <!-- home: a ring left open toward the upper right -->
-  <path d="M71.20 54.03 A20 20 0 1 1 54.97 37.80" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
-  <!-- the spark leaving through the opening -->
-  <circle cx="72" cy="37" r="5.5" fill="#FFFFFF"/>
+  <!-- an app tile cut into an s by two slits, the top from the right and the bottom from the left; each slit
+       ends in a round spark hole. one outline with the slits traced in, so no edge has to line up with another -->
+  <path d="M40,30 H68 A10,10 0 0 1 78,40 V41 H52.6 A5.5,5.5 0 1 0 52.6,48 H78 V68 A10,10 0 0 1 68,78 H40 A10,10 0 0 1 30,68 V67 H55.4 A5.5,5.5 0 1 0 55.4,60 H30 V40 A10,10 0 0 1 40,30 Z" fill="#FFFFFF"/>
 </svg>
