@@ -80,4 +80,52 @@ class MenuPlacementTest {
     fun rightToLeftLinesUpWithTheRightEdgeFirst() {
         assertEquals(IntOffset(200, 695), place(IntRect(300, 1000, 600, 1250), rtl = true))
     }
+
+    private fun spot(anchor: IntRect, content: IntSize, minScroll: Int = 100) =
+        menuSpot(anchor, window, content, marginPx = 10, gapPx = 5, minScrollPx = minScroll)
+
+    @Test
+    fun aMenuThatFitsNowhereFillsTheRoomierSideAndScrollsWithoutCoveringTheItem() {
+        // 1200 tall and as wide as the screen allows, beside an item in the middle of the page
+        val tall = IntSize(980, 1200)
+        val lowItem = IntRect(300, 1100, 500, 1300)
+        val above = spot(lowItem, tall)
+        assertEquals(MenuSpot(IntOffset(10, 10), 1085), above)
+        assertFalse(IntRect(above.offset, IntSize(tall.width, above.height)).overlaps(lowItem))
+
+        val highItem = IntRect(300, 700, 500, 900)
+        val below = spot(highItem, tall)
+        assertEquals(MenuSpot(IntOffset(10, 905), 1085), below)
+        assertFalse(IntRect(below.offset, IntSize(tall.width, below.height)).overlaps(highItem))
+    }
+
+    @Test
+    fun aMenuThatFitsKeepsItsFullHeight() {
+        assertEquals(300, spot(IntRect(100, 1000, 300, 1250), menu).height)
+    }
+
+    @Test
+    fun anItemFillingTheScreenLeavesTooLittleRoomSoTheMenuCoversItInstead() {
+        // only 50 pixels free above and below, under the 100 pixel minimum
+        val huge = IntRect(0, 65, 1000, 1925)
+        val result = spot(huge, IntSize(980, 300))
+        assertEquals(300, result.height)
+        assertEquals(1690, result.offset.y)
+    }
+
+    @Test
+    fun aMenuTallerThanTheScreenBesideItsItemIsCappedToTheScreen() {
+        val huge = IntSize(400, 2400)
+        val result = spot(IntRect(10, 100, 300, 350), huge)
+        assertEquals(MenuSpot(IntOffset(305, 10), 1980), result)
+    }
+
+    @Test
+    fun theItemIsNarrowedToItsIconsTopButNeverPastItsOwnEdges() {
+        val cell = IntRect(0, 100, 200, 400)
+        assertEquals(IntRect(0, 180, 200, 400), itemArea(cell, iconTop = 180))
+        assertEquals(cell, itemArea(cell, iconTop = null))
+        assertEquals(IntRect(0, 100, 200, 400), itemArea(cell, iconTop = 20))
+        assertEquals(IntRect(0, 400, 200, 400), itemArea(cell, iconTop = 900))
+    }
 }

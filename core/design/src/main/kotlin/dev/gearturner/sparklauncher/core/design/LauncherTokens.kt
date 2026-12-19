@@ -53,6 +53,18 @@ object LauncherTokens {
     /** the room either side of a count's number inside its pill */
     val NotificationCountPadding: Dp = 4.dp
 
+    /**
+     * how long a long press menu waits for its app's shortcuts before opening without them. waiting
+     * means the menu is placed once at its full size, instead of growing and jumping as they arrive.
+     */
+    const val MenuShortcutWaitMs: Long = 150L
+
+    /**
+     * the least room a menu too tall for the screen is squeezed into, scrolling the rest. with less
+     * room on both sides of its item than this, it covers the item instead of becoming a sliver.
+     */
+    val MenuMinScrollHeight: Dp = 96.dp
+
     /** how small the fast scroller's bubble starts as it grows in, and shrinks to as it goes */
     const val FastScrollerBubbleEnterScale: Float = 0.8f
 

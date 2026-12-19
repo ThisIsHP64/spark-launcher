@@ -11,10 +11,11 @@ import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -48,9 +49,9 @@ class HostedMenu internal constructor() {
     var expanded by mutableStateOf(false)
         internal set
 
-    /** the owning item's bounds in window pixels, which the menu is placed against */
+    /** the owning item's bounds in window pixels, already narrowed to its icon, which the menu is placed against */
     internal var anchor by mutableStateOf<IntRect?>(null)
-    internal var placement by mutableStateOf<DropdownMenuPopupPositionProvider?>(null)
+    internal var placement by mutableStateOf<ItemMenuPlacement?>(null)
     internal var onDismiss by mutableStateOf<() -> Unit>({})
     internal var model by mutableStateOf<MenuModel?>(null)
 }
@@ -129,6 +130,9 @@ fun MenuHostLayer(host: MenuHost, dragController: DragController?, modifier: Mod
     val anchor = menu.anchor
     val placement = menu.placement
     var origin by remember { mutableStateOf(IntOffset.Zero) }
+    // where the menu stood when it began closing. it fades out there, so an item moving away
+    // underneath, as the drawer closing after add to home does, cannot drag it along mid fade
+    val closingSpot = remember(menu) { arrayOfNulls<MenuSpot>(1) }
     val paneLabel = stringResource(R.string.ui_menu)
     Box(
         modifier = modifier
@@ -171,16 +175,23 @@ fun MenuHostLayer(host: MenuHost, dragController: DragController?, modifier: Mod
             ) { measurables, constraints ->
                 val width = constraints.maxWidth
                 val height = constraints.maxHeight
-                val content = measurables.single().measure(Constraints(maxWidth = width, maxHeight = height))
-                val windowSize = IntSize(width + origin.x, height + origin.y)
-                val position = placement.calculatePosition(
-                    anchorBounds = anchor,
-                    windowSize = windowSize,
-                    layoutDirection = layoutDirection,
-                    popupContentSize = IntSize(content.width, content.height),
-                )
+                val measurable = measurables.single()
+                val spot = closingSpot[0]?.takeUnless { menu.expanded } ?: run {
+                    // the menu's full size is asked first, so a menu too tall for its room is placed
+                    // and capped in one pass instead of being laid out and then moved
+                    val naturalWidth = measurable.maxIntrinsicWidth(height).coerceAtMost(width)
+                    val naturalHeight = measurable.maxIntrinsicHeight(naturalWidth)
+                    placement.spot(
+                        item = anchor,
+                        windowSize = IntSize(width + origin.x, height + origin.y),
+                        layoutDirection = layoutDirection,
+                        content = IntSize(naturalWidth, naturalHeight),
+                    )
+                }
+                closingSpot[0] = spot
+                val content = measurable.measure(Constraints(maxWidth = width, maxHeight = spot.height.coerceIn(0, height)))
                 layout(width, height) {
-                    content.place(position - origin)
+                    content.place(spot.offset - origin)
                 }
             }
         }
@@ -214,7 +225,9 @@ private fun MenuContent(
                 scaleY = scale
                 this.alpha = alpha
                 this.transformOrigin = transformOrigin()
-            },
+            }
+            // only a menu capped to fit its room has anything to scroll
+            .verticalScroll(rememberScrollState()),
         content = content,
     )
 }

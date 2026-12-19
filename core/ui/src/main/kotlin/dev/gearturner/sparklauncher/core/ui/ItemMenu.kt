@@ -8,11 +8,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.round
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import kotlin.math.roundToInt
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 
 import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.ui.graphics.TransformOrigin
@@ -115,10 +119,31 @@ fun ItemMenu(
 ) {
     val latestIconBounds by rememberUpdatedState(iconBounds)
     var shortcuts by remember { mutableStateOf<List<AppShortcut>>(emptyList()) }
+    // the menu is only handed over once its rows are known, so it is placed once at its real size
+    var ready by remember { mutableStateOf(false) }
     LaunchedEffect(expanded) {
-        // cleared on close too, so a reopened menu never flashes the previous app's shortcuts
-        shortcuts = if (expanded && loadShortcuts != null) loadShortcuts() else emptyList()
+        if (!expanded) {
+            // the rows stay as they are while the menu fades out, so it closes where it stood
+            ready = false
+            return@LaunchedEffect
+        }
+        // cleared as it opens, so a reopened menu never flashes the previous app's shortcuts
+        shortcuts = emptyList()
+        val load = loadShortcuts
+        if (load == null) {
+            ready = true
+            return@LaunchedEffect
+        }
+        coroutineScope {
+            val pending = async { load() }
+            val early = withTimeoutOrNull(LauncherTokens.MenuShortcutWaitMs) { pending.await() }
+            if (early != null) shortcuts = early
+            ready = true
+            // a slow app still gets its shortcuts, at the cost of the menu growing once they arrive
+            if (early == null) shortcuts = pending.await()
+        }
     }
+    val shown = expanded && ready
     val groups = groupMenu(shortcuts, actions)
     val density = LocalDensity.current
     val view = LocalView.current
@@ -126,6 +151,7 @@ fun ItemMenu(
         ItemMenuPlacement(
             marginPx = with(density) { MenuMargin.roundToPx() },
             gapPx = with(density) { MenuGap.roundToPx() },
+            minScrollPx = with(density) { LauncherTokens.MenuMinScrollHeight.roundToPx() },
             iconBounds = { latestIconBounds?.invoke() },
             // the launcher draws edge to edge, but the system keeps menus out of the status and
             // navigation bars, so the room a menu has is the visible frame, not the whole window
@@ -139,13 +165,13 @@ fun ItemMenu(
     val model = MenuModel(groups, owner, onDismiss, onShortcutClick, onPinShortcut)
     val host = LocalMenuHost.current
     if (host != null) {
-        HostedItemMenu(host, expanded, onDismiss, placement, model)
+        HostedItemMenu(host, shown, onDismiss, placement, model, iconBounds = { latestIconBounds?.invoke() })
         return
     }
     // without a host, such as in previews, the menu falls back to a popup window. a drag that starts
     // as it opens would reverse its open spring mid flight, so while dragging it is left out entirely
     if (LocalDragController.current?.isDragging == true) return
-    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss, popupPositionProvider = placement) {
+    DropdownMenuPopup(expanded = shown, onDismissRequest = onDismiss, popupPositionProvider = placement) {
         MenuItems(model)
     }
 }
@@ -278,16 +304,30 @@ private fun HostedItemMenu(
     host: MenuHost,
     expanded: Boolean,
     onDismiss: () -> Unit,
-    placement: DropdownMenuPopupPositionProvider,
+    placement: ItemMenuPlacement,
     model: MenuModel,
+    iconBounds: () -> Rect?,
 ) {
     val menu = remember(host) { host.newMenu() }
     Box(
         modifier = Modifier.onGloballyPositioned { coordinates ->
             val parent = coordinates.parentLayoutCoordinates ?: coordinates
             if (parent.isAttached) {
-                val topLeft = parent.positionInWindow().round()
-                menu.anchor = IntRect(topLeft, IntSize(parent.size.width, parent.size.height))
+                // the item and its icon are read together, in window pixels and through any scale or
+                // slide above them, so the two edges the menu is placed against always agree
+                val corners = listOf(
+                    parent.localToWindow(Offset.Zero),
+                    parent.localToWindow(Offset(parent.size.width.toFloat(), parent.size.height.toFloat())),
+                )
+                val item = IntRect(
+                    corners.minOf { it.x }.roundToInt(),
+                    corners.minOf { it.y }.roundToInt(),
+                    corners.maxOf { it.x }.roundToInt(),
+                    corners.maxOf { it.y }.roundToInt(),
+                )
+                val rootOrigin = parent.findRootCoordinates().localToWindow(Offset.Zero)
+                val iconTop = iconBounds()?.let { (it.top + rootOrigin.y).roundToInt() }
+                menu.anchor = itemArea(item, iconTop)
             }
         },
     )
@@ -372,19 +412,31 @@ private val MenuMargin = 8.dp
 private val MenuGap = 4.dp
 
 /**
+ * the part of an item a menu is placed against. a grid cell reaches well above its icon, so with the
+ * icon's top known the menu measures from there, which leaves room for it above icons lower on the page
+ */
+internal fun itemArea(item: IntRect, iconTop: Int?): IntRect =
+    if (iconTop == null) item else IntRect(item.left, iconTop.coerceIn(item.top, item.bottom), item.right, item.bottom)
+
+/** where a menu goes and how tall it may be; shorter than its rows when it scrolls */
+internal data class MenuSpot(val offset: IntOffset, val height: Int)
+
+/**
  * where a long press menu goes relative to the item it belongs to, in window pixels. like the pixel
  * launcher it sits above the item, lined up with the item's leading edge and slid inward to stay on
- * screen. a menu too tall for the room above opens beside the item instead, then below it, and it
- * only covers the item when it fits nowhere else.
+ * screen. a menu too tall for the room above opens beside the item instead, then below it. one that
+ * fits whole nowhere takes the roomier of above and below and scrolls, and it only covers the item
+ * when even that room is under [minScrollPx].
  */
-internal fun menuPosition(
+internal fun menuSpot(
     anchor: IntRect,
     area: IntRect,
     content: IntSize,
     marginPx: Int,
     gapPx: Int,
+    minScrollPx: Int,
     rtl: Boolean = false,
-): IntOffset {
+): MenuSpot {
     val minX = area.left + marginPx
     val maxX = (area.right - marginPx - content.width).coerceAtLeast(minX)
     val leading = if (rtl) anchor.right - content.width else anchor.left
@@ -396,38 +448,72 @@ internal fun menuPosition(
         else -> leading.coerceIn(minX, maxX)
     }
     val highest = area.top + marginPx
-    val lowest = (area.bottom - marginPx - content.height).coerceAtLeast(highest)
+    val bottomEdge = area.bottom - marginPx
+    // a menu taller than the whole screen scrolls wherever it goes
+    val fitted = content.height.coerceAtMost((bottomEdge - highest).coerceAtLeast(0))
+    val lowest = (bottomEdge - fitted).coerceAtLeast(highest)
     val above = anchor.top - gapPx - content.height
     val below = anchor.bottom + gapPx
-    if (above >= highest) return IntOffset(x, above)
+    if (above >= highest) return MenuSpot(IntOffset(x, above), content.height)
     // beside the item, on whichever side has room, starting level with the item's top
     val besideY = anchor.top.coerceIn(highest, lowest)
     val start = anchor.left - gapPx - content.width
     val end = anchor.right + gapPx
     val sides = if (rtl) listOf(end, start) else listOf(start, end)
-    sides.firstOrNull { it >= minX && it + content.width <= area.right - marginPx }?.let { return IntOffset(it, besideY) }
-    val y = when {
-        below <= lowest -> below
-        // too tall for anywhere, so it hugs the roomier side and overlaps as little as it can
-        anchor.top - area.top > area.bottom - anchor.bottom -> highest
-        else -> lowest
+    sides.firstOrNull { it >= minX && it + content.width <= area.right - marginPx }?.let { return MenuSpot(IntOffset(it, besideY), fitted) }
+    if (below + content.height <= bottomEdge) return MenuSpot(IntOffset(x, below), content.height)
+    // too tall to fit whole above or below, so it fills the roomier side and scrolls the rest
+    val roomAbove = anchor.top - gapPx - highest
+    val roomBelow = bottomEdge - below
+    if (maxOf(roomAbove, roomBelow) >= minOf(minScrollPx, content.height)) {
+        return if (roomAbove >= roomBelow) {
+            val height = content.height.coerceAtMost(roomAbove)
+            MenuSpot(IntOffset(x, anchor.top - gapPx - height), height)
+        } else {
+            MenuSpot(IntOffset(x, below), content.height.coerceAtMost(roomBelow))
+        }
     }
-    return IntOffset(x, y)
+    // an item nearly as tall as the screen leaves no usable room, so the menu overlaps it as little as it can
+    val y = if (anchor.top - area.top > area.bottom - anchor.bottom) highest else lowest
+    return MenuSpot(IntOffset(x, y), fitted)
 }
 
+/** [menuSpot]'s position alone, for a popup window that sizes itself */
+internal fun menuPosition(
+    anchor: IntRect,
+    area: IntRect,
+    content: IntSize,
+    marginPx: Int,
+    gapPx: Int,
+    rtl: Boolean = false,
+    minScrollPx: Int = 0,
+): IntOffset = menuSpot(anchor, area, content, marginPx, gapPx, minScrollPx, rtl).offset
+
 /**
- * feeds [menuPosition] to the popup and grows the menu out of the item it opened from. a grid cell
- * reaches well above its icon, so when [iconBounds] is known the menu measures from the icon's top
- * instead, which leaves room for it above icons that are lower on the page.
+ * feeds [menuSpot] to the menu and grows the menu out of the item it opened from. the host hands it
+ * an item already narrowed to its icon; the popup used without a host narrows it here with [iconBounds].
  */
-private class ItemMenuPlacement(
+internal class ItemMenuPlacement(
     private val marginPx: Int,
     private val gapPx: Int,
+    private val minScrollPx: Int,
     private val iconBounds: () -> Rect?,
     private val visibleArea: () -> IntRect,
 ) : DropdownMenuPopupPositionProvider {
     override var transformOrigin: TransformOrigin = TransformOrigin.Center
         private set
+
+    /** the spot for a menu of natural size [content] beside [item], which also sets where it grows from */
+    fun spot(item: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, content: IntSize): MenuSpot {
+        val area = visibleArea().takeIf { it.width > 0 && it.height > 0 } ?: IntRect(IntOffset.Zero, windowSize)
+        val spot = menuSpot(item, area, content, marginPx, gapPx, minScrollPx, layoutDirection == LayoutDirection.Rtl)
+        if (content.width > 0 && spot.height > 0) {
+            val pivotX = (item.center.x - spot.offset.x).toFloat() / content.width
+            val pivotY = if (spot.offset.y + spot.height <= item.top) 1f else 0f
+            transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY)
+        }
+        return spot
+    }
 
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -435,19 +521,7 @@ private class ItemMenuPlacement(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val icon = iconBounds()
-        val item = if (icon == null) {
-            anchorBounds
-        } else {
-            IntRect(anchorBounds.left, maxOf(anchorBounds.top, icon.top.roundToInt()).coerceAtMost(anchorBounds.bottom), anchorBounds.right, anchorBounds.bottom)
-        }
-        val area = visibleArea().takeIf { it.width > 0 && it.height > 0 } ?: IntRect(IntOffset.Zero, windowSize)
-        val position = menuPosition(item, area, popupContentSize, marginPx, gapPx, layoutDirection == LayoutDirection.Rtl)
-        if (popupContentSize.width > 0 && popupContentSize.height > 0) {
-            val pivotX = (item.center.x - position.x).toFloat() / popupContentSize.width
-            val pivotY = if (position.y + popupContentSize.height <= item.top) 1f else 0f
-            transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY)
-        }
-        return position
+        val item = itemArea(anchorBounds, iconBounds()?.top?.roundToInt())
+        return spot(item, windowSize, layoutDirection, popupContentSize).offset
     }
 }
