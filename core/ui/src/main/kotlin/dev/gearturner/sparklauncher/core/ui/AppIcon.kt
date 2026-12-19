@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.core.ui
 
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -147,10 +148,7 @@ fun AppIcon(
             Box(
                 modifier = Modifier
                     .size(iconSize)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        rememberIconShape(),
-                    ),
+                    .background(LauncherTokens.PlaceholderColor, rememberIconShape()),
             )
         }
     }

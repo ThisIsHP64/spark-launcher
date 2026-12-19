@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material3.ListItemShapes
@@ -61,7 +62,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.pluralStringResource
 import dev.gearturner.sparklauncher.core.model.AppKey
@@ -190,7 +190,7 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
     }
     // a page restored after the process died or settings was backgrounded has not passed the lock
     LaunchedEffect(unlocked, page) {
-        if (!unlocked && page == SettingsPage.HIDDEN_APPS) page = SettingsPage.DRAWER
+        if (!unlocked && page == SettingsPage.HIDDEN_APPS) page = SettingsPage.MAIN
     }
     // the list names hidden apps, so keep it out of screenshots and the recents thumbnail
     val showingHidden = page == SettingsPage.HIDDEN_APPS
@@ -261,10 +261,10 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
                         .navigationBarsPadding(),
                 ) {
                     when (shown) {
-                        SettingsPage.MAIN -> mainPage { page = it }
+                        SettingsPage.MAIN -> mainPage(open = { page = it }, onOpenHidden = openHidden)
                         SettingsPage.LOOK -> lookPage(settings, viewModel)
                         SettingsPage.HOME -> homePage(settings, viewModel, pinnedShortcuts?.size) { page = SettingsPage.PINNED_SHORTCUTS }
-                        SettingsPage.DRAWER -> drawerPage(settings, viewModel, openHidden)
+                        SettingsPage.DRAWER -> drawerPage(settings, viewModel)
                         SettingsPage.HIDDEN_APPS -> hiddenAppsPage(hiddenApps.takeIf { unlocked }, settings.homeMode, viewModel::unhide)
                         SettingsPage.PINNED_SHORTCUTS -> pinnedShortcutsPage(pinnedShortcuts, viewModel.hasShortcutAccess, viewModel::deleteShortcut)
                         SettingsPage.GESTURES -> gesturesPage(settings, viewModel)
@@ -286,7 +286,7 @@ private val SettingsMaxWidth = 720.dp
 /** how many steps from the main page, which decides the slide direction */
 private fun SettingsPage.depth(license: LicenseKind): Int = when (this) {
     SettingsPage.MAIN -> 0
-    SettingsPage.LIBRARIES, SettingsPage.HIDDEN_APPS, SettingsPage.PINNED_SHORTCUTS -> 2
+    SettingsPage.LIBRARIES, SettingsPage.PINNED_SHORTCUTS -> 2
     SettingsPage.LICENSE -> if (license == LicenseKind.GPL3) 2 else 3
     else -> 1
 }
@@ -295,7 +295,6 @@ private fun SettingsPage.depth(license: LicenseKind): Int = when (this) {
 private fun SettingsPage.parent(license: LicenseKind): SettingsPage? = when (this) {
     SettingsPage.MAIN -> null
     SettingsPage.LIBRARIES -> SettingsPage.ABOUT
-    SettingsPage.HIDDEN_APPS -> SettingsPage.DRAWER
     SettingsPage.PINNED_SHORTCUTS -> SettingsPage.HOME
     SettingsPage.LICENSE -> if (license == LicenseKind.GPL3) SettingsPage.ABOUT else SettingsPage.LIBRARIES
     else -> SettingsPage.MAIN
@@ -316,7 +315,7 @@ private fun title(page: SettingsPage, license: LicenseKind): String = when (page
     SettingsPage.LICENSE -> stringResource(license.title)
 }
 
-private fun LazyListScope.mainPage(open: (SettingsPage) -> Unit) {
+private fun LazyListScope.mainPage(open: (SettingsPage) -> Unit, onOpenHidden: () -> Unit) {
     item { BrandHeader(showDetails = false) }
     item {
         SparkGroup {
@@ -331,6 +330,9 @@ private fun LazyListScope.mainPage(open: (SettingsPage) -> Unit) {
             section(R.string.settings_page_drawer, R.string.settings_page_drawer_summary, Icons.Filled.Apps, SectionHue.Blue) {
                 open(SettingsPage.DRAWER)
             }
+            // asks for the lock before opening; no count, since even how many apps are hidden is
+            // something the lock keeps private
+            section(R.string.settings_hidden_apps, R.string.settings_hidden_apps_summary, Icons.Filled.VisibilityOff, SectionHue.Blue, onClick = onOpenHidden)
             section(R.string.settings_page_gestures, R.string.settings_page_gestures_summary, Icons.Filled.Gesture, SectionHue.Pink) {
                 open(SettingsPage.GESTURES)
             }
@@ -575,26 +577,9 @@ private fun HomeGridGroup(settings: LauncherSettings, viewModel: SettingsViewMod
     }
 }
 
-private fun LazyListScope.drawerPage(
-    settings: LauncherSettings,
-    viewModel: SettingsViewModel,
-    onOpenHidden: () -> Unit,
-) {
+private fun LazyListScope.drawerPage(settings: LauncherSettings, viewModel: SettingsViewModel) {
     item { SparkSectionHeader(stringResource(R.string.settings_section_grid)) }
     item { DrawerGridGroup(settings, viewModel) }
-
-    item { SparkSectionHeader(stringResource(R.string.settings_hidden_apps)) }
-    item {
-        SparkGroup {
-            // no count here, since even how many apps are hidden is something the lock keeps private
-            link(
-                stringResource(R.string.settings_hidden_apps),
-                stringResource(R.string.settings_hidden_apps_summary),
-                Icons.Outlined.VisibilityOff,
-                onClick = onOpenHidden,
-            )
-        }
-    }
 }
 
 /** every hidden app, each with a way to show it again */
@@ -651,7 +636,7 @@ private fun HiddenAppIcon(key: AppKey) {
         Box(
             modifier = Modifier
                 .size(HiddenAppIconSize)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                .background(SparkTokens.MarkColor, CircleShape),
         )
     }
 }
@@ -898,8 +883,7 @@ private fun IconShapeRow(selected: IconShape, onSelect: (IconShape) -> Unit) {
                     modifier = Modifier
                         .size(48.dp)
                         .background(
-                            // surface variant stays visible against the bright panel in both themes
-                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            if (isSelected) MaterialTheme.colorScheme.primary else SparkTokens.MarkColor,
                             outline,
                         ),
                 )

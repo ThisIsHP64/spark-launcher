@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.core.design
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,6 +22,13 @@ object LauncherTokens {
 
     /** the opacity of a highlight under something being dragged; material's dragged state layer */
     const val DraggedStateAlpha: Float = 0.16f
+
+    /**
+     * what stands in for an icon or widget that is loading or missing, on home, in the drawer, and in
+     * the widget picker; the same neutral as a folder's plate, so a gap reads as part of the launcher
+     */
+    val PlaceholderColor: Color
+        @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHighest
 
     /** how far an icon grows while a finger rests on it, before its menu opens; pixel launcher */
     const val IconPressScale: Float = 1.08f

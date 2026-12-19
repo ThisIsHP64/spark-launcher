@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.os.Build
@@ -73,7 +74,7 @@ fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: 
                 Box(
                     modifier = Modifier
                         .size(fullWidth * scale, fullHeight * scale)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, shape),
+                        .background(LauncherTokens.PlaceholderColor, shape),
                 )
             }
         }

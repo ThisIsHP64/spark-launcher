@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.os.Bundle
@@ -112,12 +113,14 @@ fun HostedWidget(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f), shape),
+                    .background(LauncherTokens.PlaceholderColor, shape),
                 contentAlignment = Alignment.Center,
             ) {
+                // home has no surface to hand text a color, so the placeholder names its own
                 Text(
                     stringResource(R.string.widget_unavailable),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(8.dp),
                 )

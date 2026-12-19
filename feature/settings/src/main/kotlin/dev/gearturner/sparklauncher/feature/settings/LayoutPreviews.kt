@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.SparkFieldColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -138,23 +139,22 @@ internal fun GridPreview(grid: GridProfile, showLabels: Boolean, iconScale: Floa
 internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, showTabs: Boolean = false) {
     val dot = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    val searchBar = MaterialTheme.colorScheme.surface
+    // the drawer as it looks with no blur behind it: its opaque sheet and the search field's own fill
+    val searchBar = SparkFieldColor
     val tabsNote = stringResource(R.string.settings_drawer_preview_tabs)
     val description = stringResource(
         if (showLabels) R.string.settings_drawer_preview_labels else R.string.settings_drawer_preview,
         columns,
     ).let { if (showTabs) "$it. $tabsNote" else it }
     val activeTab = MaterialTheme.colorScheme.primaryContainer
-    val sheet = MaterialTheme.colorScheme.surfaceContainerHigh
+    val sheet = MaterialTheme.colorScheme.surfaceContainerLow
     PreviewPhone(description) { screenWidthDp ->
         val unit = size.width / screenWidthDp
         val diameter = previewIconDiameter(iconScale, size.width, screenWidthDp)
-        // on a wide screen the drawer is a narrower sheet centered on the screen, sketched the same way
+        // the sheet fills a phone; on a wide screen it is a narrower sheet centered over home
         val sheetWidth = minOf(screenWidthDp, LargeSheetMaxWidth.value) * unit
         val sheetLeft = (size.width - sheetWidth) / 2f
-        if (sheetWidth < size.width) {
-            drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(SCREEN_CORNER_DP * unit))
-        }
+        drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(SCREEN_CORNER_DP * unit))
         val side = DRAWER_SIDE_PADDING_DP * unit
         val inset = SEARCH_INSET_DP * unit
         val barHeight = SEARCH_BAR_DP * unit

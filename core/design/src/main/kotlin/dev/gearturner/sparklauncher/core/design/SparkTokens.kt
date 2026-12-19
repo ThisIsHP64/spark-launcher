@@ -54,6 +54,14 @@ object SparkTokens {
             RowColors.Material -> MaterialTheme.colorScheme.surfaceContainer
         }
 
+    /**
+     * a neutral mark on a settings row, such as an icon placeholder or an unselected shape. the
+     * surface containers sit too close to the row color in dark mode to show, so this is the
+     * variant tone, which stands off the row in both themes
+     */
+    val MarkColor: Color
+        @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceVariant
+
     val RowMinHeight: Dp
         @Composable @ReadOnlyComposable get() = rowMinHeight(Choices.rowHeight)
 

@@ -38,11 +38,11 @@
     <string name="settings_themed_fallback_summary">Create themed icons for apps that do not provide one</string>
     <string name="settings_color_swatch">Color %1$s</string>
     <string name="settings_page_look">Colors and icons</string>
-    <string name="settings_page_look_summary">Theme, palette, icon shape, themed icons, icon packs</string>
+    <string name="settings_page_look_summary">Theme, palette, icon shape, icon packs</string>
     <string name="settings_page_home">Home screen</string>
     <string name="settings_page_home_summary">Layout mode, grid, dock, icon size, labels</string>
     <string name="settings_page_drawer">App drawer</string>
-    <string name="settings_page_drawer_summary">Columns, labels, tabs, hidden apps</string>
+    <string name="settings_page_drawer_summary">Columns, labels, tabs</string>
     <string name="settings_pinned_shortcuts">Pinned shortcuts</string>
     <string name="settings_pinned_none">No pinned shortcuts</string>
     <plurals name="settings_pinned_count">
@@ -65,7 +65,7 @@
     <string name="settings_pinned_confirm_release">Spark will let go of this shortcut, and the app that made it may delete it.</string>
     <string name="settings_pinned_unpin_failed">Could not release the shortcut. Spark must be your default home app.</string>
     <string name="settings_hidden_apps">Hidden apps</string>
-    <string name="settings_hidden_apps_summary">Opens with your fingerprint, face, or screen lock</string>
+    <string name="settings_hidden_apps_summary">See apps you\'ve hidden</string>
     <string name="settings_hidden_apps_lock_title">Unlock hidden apps</string>
     <string name="settings_hidden_apps_lock_subtitle">Confirm it is you to see hidden apps</string>
     <string name="settings_hidden_apps_lock_unavailable">Set a screen lock on this device to view hidden apps.</string>
