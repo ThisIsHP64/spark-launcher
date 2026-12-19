@@ -9,8 +9,11 @@ class SparkApplication : Application() {
 
     @Inject lateinit var janitor: WorkspaceJanitor
 
+    @Inject lateinit var themeModeSync: ThemeModeSync
+
     override fun onCreate() {
         super.onCreate()
         janitor.start()
+        themeModeSync.start()
     }
 }
