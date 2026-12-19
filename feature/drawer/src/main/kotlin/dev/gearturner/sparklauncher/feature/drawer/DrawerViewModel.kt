@@ -450,7 +450,7 @@ internal fun profileLists(
     val (private, rest) = sorted.partition { it.app.isPrivateProfile }
     val privateTab = privateSpace != null && !(privateSpace.paused && privateSpace.hiddenWhileLocked)
     // a locked space lists nothing, and one without a tab must not leak its apps into the others
-    val privateShown = if (privateTab && privateSpace?.paused == false) visibleEntries(private, query) else emptyList()
+    val privateShown = if (privateTab && !privateSpace.paused) visibleEntries(private, query) else emptyList()
     if (!tabs) {
         return ProfileLists(
             personal = visibleEntries(rest, query),
