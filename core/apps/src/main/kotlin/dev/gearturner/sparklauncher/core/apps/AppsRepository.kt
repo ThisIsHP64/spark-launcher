@@ -13,7 +13,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Rect
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +25,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gearturner.sparklauncher.core.apps.di.ApplicationScope
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +56,7 @@ class AppsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val launcherApps: LauncherApps,
     private val userManager: UserManager,
+    private val profiles: ProfilesRepository,
     @ApplicationScope scope: CoroutineScope,
 ) {
     @Volatile
@@ -231,10 +232,7 @@ class AppsRepository @Inject constructor(
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_LOCALE_CHANGED)
-            addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)
-            addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
-            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
-            addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            profileActions().forEach(::addAction)
         }
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
         // below api 33 the flag is ignored, and these broadcasts come only from the system on every version
@@ -253,7 +251,9 @@ class AppsRepository @Inject constructor(
         val result = ArrayList<AppInfo>()
         for (user in launcherApps.profiles) {
             val serial = userManager.getSerialNumberForUser(user)
-            val isWork = user != myUser && isWorkProfile(user)
+            val kind = profiles.kindOf(user)
+            // a locked private space lists nothing, so none of its apps stay in memory or reach any screen
+            if (kind == ProfileKind.PRIVATE && profiles.isPaused(user)) continue
             val activities = try {
                 launcherApps.getActivityList(null, user)
             } catch (e: SecurityException) {
@@ -269,27 +269,12 @@ class AppsRepository @Inject constructor(
                     label = info.label?.toString()?.trim().orEmpty().ifEmpty { key.packageName },
                     isManagedProfile = user != myUser,
                     firstInstallTime = info.firstInstallTime,
-                    isWorkProfile = isWork,
+                    profileKind = kind,
                 )
             }
         }
         activityIndex = index
         return result
-    }
-
-    /**
-     * android 15 can name a profile's type. older versions only ever show a launcher the main user and
-     * managed profiles, so there any other profile is the work profile.
-     */
-    private fun isWorkProfile(user: UserHandle): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return true
-        return try {
-            launcherApps.getLauncherUserInfo(user)?.userType?.let { it == UserManager.USER_TYPE_PROFILE_MANAGED } ?: true
-        } catch (e: SecurityException) {
-            // a profile removed mid load still gets sorted somewhere rather than failing the whole list
-            Log.w(TAG, "could not read a profile's type", e)
-            true
-        }
     }
 
     private companion object {

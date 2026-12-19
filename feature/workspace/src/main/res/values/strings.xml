@@ -42,4 +42,5 @@
     <string name="workspace_a11y_taller">Make taller</string>
     <string name="workspace_a11y_shorter">Make shorter</string>
     <string name="workspace_a11y_folder_name">Folder name</string>
+    <string name="workspace_profile_change_failed">Set Spark as your default home app to do this</string>
 </resources>

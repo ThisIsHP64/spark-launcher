@@ -6,6 +6,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gearturner.sparklauncher.core.apps.AppsRepository
 import dev.gearturner.sparklauncher.core.apps.LaunchRequest
 import dev.gearturner.sparklauncher.core.apps.LaunchResult
+import dev.gearturner.sparklauncher.core.apps.ProfileState
+import dev.gearturner.sparklauncher.core.apps.ProfileToggleResult
+import dev.gearturner.sparklauncher.core.apps.ProfilesRepository
+import dev.gearturner.sparklauncher.core.apps.ofKind
+import dev.gearturner.sparklauncher.core.apps.pausedSerials
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
 import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
@@ -22,6 +27,7 @@ import dev.gearturner.sparklauncher.core.icons.IconPackInfo
 import dev.gearturner.sparklauncher.core.icons.IconPackRepository
 import dev.gearturner.sparklauncher.core.model.CustomIcon
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
 import dev.gearturner.sparklauncher.core.model.SwipeDirection
 import dev.gearturner.sparklauncher.core.model.SwipeTarget
@@ -60,27 +66,49 @@ data class DrawerEntry(
     val customIcon: Boolean = false,
     val swipeUp: SwipeChoice? = null,
     val swipeDown: SwipeChoice? = null,
+    /** its profile is paused, so it is drawn greyed out and a tap offers to unpause instead of launching */
+    val paused: Boolean = false,
 )
 
 /** the drawer's profile tabs, in the order they are shown and paged */
-enum class DrawerTab { PERSONAL, WORK }
+enum class DrawerTab { PERSONAL, WORK, PRIVATE }
 
 data class DrawerUiState(
     val query: String = "",
     /** every visible app when there is no work profile, otherwise only the personal ones */
     val entries: List<DrawerEntry> = emptyList(),
     val workEntries: List<DrawerEntry> = emptyList(),
-    /** tabs appear only while a work profile exists, so a phone without one keeps the plain drawer */
-    val hasWorkProfile: Boolean = false,
+    /** empty while private space is locked, since nothing private is loaded then */
+    val privateEntries: List<DrawerEntry> = emptyList(),
+    /** the tabs shown, in order; a single tab means the plain drawer, as on a phone with no other profile */
+    val tabs: List<DrawerTab> = listOf(DrawerTab.PERSONAL),
+    val workProfile: ProfileState? = null,
+    val privateProfile: ProfileState? = null,
     val tab: DrawerTab = DrawerTab.PERSONAL,
     val settings: LauncherSettings = LauncherSettings(),
     val results: SearchResults = SearchResults(),
     /** columns of the screen class the drawer is on, since each class keeps its own grid */
     val columns: Int = settings.drawerColumns,
 ) {
-    /** a tab left selected after the work profile goes away falls back to the personal list */
-    fun entriesFor(tab: DrawerTab): List<DrawerEntry> =
-        if (tab == DrawerTab.WORK && hasWorkProfile) workEntries else entries
+    val hasTabs: Boolean get() = tabs.size > 1
+
+    val workPaused: Boolean get() = workProfile?.paused == true
+
+    val privateLocked: Boolean get() = privateProfile?.paused == true
+
+    /**
+     * private space hidden while locked has no tab, so searching for it by name is the only way back in,
+     * as the system asks of launchers
+     */
+    val privateSpaceFindable: Boolean get() = privateProfile != null && DrawerTab.PRIVATE !in tabs
+
+    /** a tab left selected after its profile goes away falls back to the personal list */
+    fun entriesFor(tab: DrawerTab): List<DrawerEntry> = when {
+        tab !in tabs -> entries
+        tab == DrawerTab.WORK -> workEntries
+        tab == DrawerTab.PRIVATE -> privateEntries
+        else -> entries
+    }
 
     /** search stays inside the selected tab, since a work app looks just like its personal twin */
     val shownEntries: List<DrawerEntry> get() = entriesFor(tab)
@@ -108,6 +136,12 @@ sealed interface DrawerEvent {
     data class LaunchFailed(val label: String) : DrawerEvent
     data object SwipeNotSaved : DrawerEvent
     data class AddedToHome(val result: AddResult) : DrawerEvent
+
+    /** the system refused a pause, unpause, lock, or unlock, most often because spark is not the default home app */
+    data object ProfileChangeFailed : DrawerEvent
+
+    /** a private space screen could not be opened */
+    data object PrivateSpaceUnavailable : DrawerEvent
 }
 
 @HiltViewModel
@@ -122,6 +156,7 @@ class DrawerViewModel @Inject constructor(
     private val iconPacks: IconPackRepository,
     private val search: SearchRepository,
     private val screens: ScreenClassSource,
+    private val profiles: ProfilesRepository,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -150,14 +185,27 @@ class DrawerViewModel @Inject constructor(
 
     private val queryAndTab = combine(query, tab, ::Pair)
 
-    val state: StateFlow<DrawerUiState> = combine(sortedEntries, queryAndTab, settingsRepository.settings, results, screens.screenClass) { sorted, (q, t), s, r, screenClass ->
-        val lists = profileLists(sorted, q, tabs = s.drawerProfileTabs)
+    private val entriesAndProfiles = combine(sortedEntries, profiles.profiles, ::Pair)
+
+    val state: StateFlow<DrawerUiState> = combine(entriesAndProfiles, queryAndTab, settingsRepository.settings, results, screens.screenClass) { (sorted, states), (q, t), s, r, screenClass ->
+        val work = states.ofKind(ProfileKind.WORK)
+        val private = states.ofKind(ProfileKind.PRIVATE)
+        val lists = profileLists(
+            markPaused(sorted, states.pausedSerials()),
+            q,
+            tabs = s.drawerProfileTabs,
+            hasWorkProfile = work != null,
+            privateSpace = private,
+        )
         // results trail the query by a short debounce; stale ones are dropped rather than shown for the wrong text
         DrawerUiState(
             query = q,
             entries = lists.personal,
             workEntries = lists.work,
-            hasWorkProfile = lists.hasWorkProfile,
+            privateEntries = lists.private,
+            tabs = lists.tabs,
+            workProfile = work,
+            privateProfile = private,
             tab = t,
             settings = s,
             results = if (r.query == q) r else SearchResults(),
@@ -173,6 +221,34 @@ class DrawerViewModel @Inject constructor(
 
     fun selectTab(value: DrawerTab) {
         tab.value = value
+    }
+
+    /** pauses or unpauses the work profile; the drawer redraws once the system reports the change */
+    fun setWorkPaused(paused: Boolean) {
+        val work = state.value.workProfile ?: return
+        toggle(work.serial, paused)
+    }
+
+    /** locking takes effect at once; unlocking hands off to the system's own credential prompt */
+    fun setPrivateLocked(locked: Boolean) {
+        val private = state.value.privateProfile ?: return
+        toggle(private.serial, locked)
+    }
+
+    private fun toggle(serial: Long, paused: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (profiles.setPaused(serial, paused) is ProfileToggleResult.Failed) events.send(DrawerEvent.ProfileChangeFailed)
+        }
+    }
+
+    val hasPrivateSpaceSettings: Boolean get() = profiles.hasPrivateSpaceSettings
+
+    fun openPrivateSpaceSettings() {
+        if (!profiles.openPrivateSpaceSettings()) events.trySend(DrawerEvent.PrivateSpaceUnavailable)
+    }
+
+    fun installPrivateApps() {
+        if (!profiles.openPrivateSpaceInstall()) events.trySend(DrawerEvent.PrivateSpaceUnavailable)
     }
 
     fun launch(app: AppInfo, request: LaunchRequest) {
@@ -210,8 +286,9 @@ class DrawerViewModel @Inject constructor(
 
     suspend fun menuShortcuts(app: AppInfo): List<AppShortcut> = shortcuts.menuShortcuts(app.key)
 
-    /** every app a swipe can open except hidden ones, named the way the drawer shows them */
+    /** every app a swipe can open except hidden and private ones, named the way the drawer shows them */
     fun swipeApps(): List<AppInfo> = apps.apps.value.orEmpty()
+        .filter { it.canLeaveDrawer }
         .filterNot { latestOverrides[it.key]?.hidden == true }
         .map { it.copy(label = latestOverrides[it.key]?.customLabel ?: it.label) }
         .sortedBy { it.label.lowercase() }
@@ -239,6 +316,7 @@ class DrawerViewModel @Inject constructor(
     }
 
     fun addToHome(app: AppInfo) {
+        if (!app.canLeaveDrawer) return
         viewModelScope.launch {
             val grid = settingsRepository.current().grid(screens.screenClass.value)
             val result = workspace.addAppToDesktop(app.key, grid.homeColumns, grid.homeRows)
@@ -248,10 +326,11 @@ class DrawerViewModel @Inject constructor(
         }
     }
 
-    fun pinShortcut(shortcut: AppShortcut, owner: AppKey) {
+    fun pinShortcut(shortcut: AppShortcut, owner: AppInfo) {
+        if (!owner.canLeaveDrawer) return
         viewModelScope.launch {
             val grid = settingsRepository.current().grid(screens.screenClass.value)
-            val result = shortcutPlacement.addToHome(shortcut, owner, grid.homeColumns, grid.homeRows)
+            val result = shortcutPlacement.addToHome(shortcut, owner.key, grid.homeColumns, grid.homeRows)
             events.send(DrawerEvent.AddedToHome(result))
         }
     }
@@ -315,22 +394,51 @@ internal data class ProfileLists(
     val personal: List<DrawerEntry>,
     val work: List<DrawerEntry>,
     val hasWorkProfile: Boolean,
+    val private: List<DrawerEntry> = emptyList(),
+    val tabs: List<DrawerTab> = if (hasWorkProfile) listOf(DrawerTab.PERSONAL, DrawerTab.WORK) else listOf(DrawerTab.PERSONAL),
 )
 
 /**
  * splits the drawer by profile. the work profile counts as present even when every work app is
  * hidden, so hiding apps never makes the tabs vanish from under the user. with tabs turned off
- * every app shares one list, as the drawer was before tabs existed.
+ * every work app shares the personal list, as the drawer was before tabs existed. private space
+ * always keeps its own tab, since that tab is the only place to lock and unlock it, unless the
+ * user asked the system to hide it while it is locked.
  */
-internal fun profileLists(sorted: List<DrawerEntry>, query: String, tabs: Boolean = true): ProfileLists {
-    if (!tabs) return ProfileLists(personal = visibleEntries(sorted, query), work = emptyList(), hasWorkProfile = false)
-    val (work, personal) = sorted.partition { it.app.isWorkProfile }
+internal fun profileLists(
+    sorted: List<DrawerEntry>,
+    query: String,
+    tabs: Boolean = true,
+    hasWorkProfile: Boolean = false,
+    privateSpace: ProfileState? = null,
+): ProfileLists {
+    val (private, rest) = sorted.partition { it.app.isPrivateProfile }
+    val privateTab = privateSpace != null && !(privateSpace.paused && privateSpace.hiddenWhileLocked)
+    // a locked space lists nothing, and one without a tab must not leak its apps into the others
+    val privateShown = if (privateTab && privateSpace?.paused == false) visibleEntries(private, query) else emptyList()
+    if (!tabs) {
+        return ProfileLists(
+            personal = visibleEntries(rest, query),
+            work = emptyList(),
+            hasWorkProfile = false,
+            private = privateShown,
+            tabs = listOfNotNull(DrawerTab.PERSONAL, DrawerTab.PRIVATE.takeIf { privateTab }),
+        )
+    }
+    val (work, personal) = rest.partition { it.app.isWorkProfile }
+    val workTab = hasWorkProfile || work.isNotEmpty()
     return ProfileLists(
         personal = visibleEntries(personal, query),
         work = visibleEntries(work, query),
-        hasWorkProfile = work.isNotEmpty(),
+        hasWorkProfile = workTab,
+        private = privateShown,
+        tabs = listOfNotNull(DrawerTab.PERSONAL, DrawerTab.WORK.takeIf { workTab }, DrawerTab.PRIVATE.takeIf { privateTab }),
     )
 }
+
+/** greys out apps of a paused profile; a locked private space has no apps loaded to mark */
+internal fun markPaused(sorted: List<DrawerEntry>, pausedSerials: Set<Long>): List<DrawerEntry> =
+    if (pausedSerials.isEmpty()) sorted else sorted.map { if (it.app.key.userSerial in pausedSerials) it.copy(paused = true) else it }
 
 internal fun visibleEntries(sorted: List<DrawerEntry>, query: String): List<DrawerEntry> {
     val shown = sorted.filterNot { it.hidden }

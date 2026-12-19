@@ -11,6 +11,9 @@
     <!-- opens the system uninstall confirmation; the user still approves every removal there -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- a normal permission granted at install; while spark is the home app it lets launcherapps list private space so its tab can lock and unlock it -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
+
     <!-- lets launcherapps see every launchable app without the broad query_all_packages permission -->
     <queries>
         <intent>

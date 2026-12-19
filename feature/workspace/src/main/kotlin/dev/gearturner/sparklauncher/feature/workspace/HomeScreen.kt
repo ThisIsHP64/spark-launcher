@@ -553,6 +553,7 @@ private fun HomeEvents(viewModel: HomeViewModel) {
                 )
                 HomeEvent.DropRefused -> resources.getString(R.string.workspace_drop_refused)
                 HomeEvent.SwipeNotSaved -> resources.getString(R.string.workspace_swipe_not_saved)
+                HomeEvent.ProfileChangeFailed -> resources.getString(R.string.workspace_profile_change_failed)
             }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }

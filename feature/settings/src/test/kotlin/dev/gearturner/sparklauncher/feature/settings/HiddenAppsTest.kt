@@ -4,6 +4,7 @@ import dev.gearturner.sparklauncher.core.icons.IconPackInfo
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import java.text.Collator
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -87,5 +88,22 @@ class HiddenAppsTest {
         val bank = app("Bank")
         assertEquals(listOf(packs[1]), visiblePacksOf(packs, mapOf(hidden(bank))))
         assertEquals(packs, visiblePacksOf(packs, emptyMap()))
+    }
+
+    private fun privateApp(name: String) =
+        AppInfo(AppKey("com.example.$name", "Main", 11), name, isManagedProfile = true, firstInstallTime = 0, profileKind = ProfileKind.PRIVATE)
+
+    @Test
+    fun privateAppsStayOffTheHiddenAppsPage() {
+        val bank = app("Bank")
+        val vault = privateApp("Vault")
+        assertEquals(listOf(HiddenApp(bank.key, "Bank")), hiddenAppsOf(listOf(bank, vault), mapOf(hidden(bank), hidden(vault)), collator))
+    }
+
+    @Test
+    fun privateAppsAreNeverOfferedByAPicker() {
+        val camera = app("Camera")
+        val vault = privateApp("Vault")
+        assertEquals(listOf(camera), pickableAppsOf(listOf(camera, vault), emptyMap(), collator))
     }
 }

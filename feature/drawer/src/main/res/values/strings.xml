@@ -17,6 +17,17 @@
     <string name="drawer_swipe_not_saved">Could not save the swipe action</string>
     <string name="drawer_tab_personal">Personal</string>
     <string name="drawer_tab_work">Work</string>
+    <string name="drawer_tab_private">Private</string>
+    <string name="drawer_work_apps">Work apps</string>
+    <string name="drawer_work_paused_summary">Paused. Work apps cannot open or send notifications.</string>
+    <string name="drawer_private_space">Private space</string>
+    <string name="drawer_private_lock">Lock</string>
+    <string name="drawer_private_unlock">Unlock</string>
+    <string name="drawer_private_settings">Private space settings</string>
+    <string name="drawer_private_install">Install apps</string>
+    <string name="drawer_private_locked">Private space is locked</string>
+    <string name="drawer_private_unavailable">Could not open private space</string>
+    <string name="drawer_profile_change_failed">Set Spark as your default home app to do this</string>
     <string name="drawer_launch_failed">Could not open %1$s</string>
     <string name="search_section_shortcuts">Shortcuts</string>
     <string name="search_section_contacts">Contacts</string>

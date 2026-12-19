@@ -63,6 +63,7 @@ import dev.gearturner.sparklauncher.core.ui.MenuAction
 import dev.gearturner.sparklauncher.core.ui.MenuGroup
 import dev.gearturner.sparklauncher.core.ui.RegisterHomeIcon
 import dev.gearturner.sparklauncher.core.ui.RenameDialog
+import dev.gearturner.sparklauncher.core.ui.UnpauseWorkDialog
 import dev.gearturner.sparklauncher.core.ui.SwipeActionsDialog
 import dev.gearturner.sparklauncher.core.ui.SwipeChoice
 import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
@@ -259,11 +260,13 @@ internal fun HomeItem(
     var renaming by remember { mutableStateOf(false) }
     var changingIcon by remember { mutableStateOf(false) }
     var editingSwipes by remember { mutableStateOf(false) }
+    var askingUnpause by remember { mutableStateOf(false) }
     DismissOnStop {
         menuOpen = false
         renaming = false
         changingIcon = false
         editingSwipes = false
+        askingUnpause = false
     }
     val anchor = rememberLaunchAnchor()
     // only real app icons are close animation targets; a shortcut is not where its app lives
@@ -296,13 +299,14 @@ internal fun HomeItem(
             iconSize = iconSize,
             labelStyle = labelStyle,
             anchor = anchor,
-            onClick = { viewModel.launch(cell, anchor.request()) },
+            onClick = { if (cell.paused) askingUnpause = true else viewModel.launch(cell, anchor.request()) },
             onLongClick = { menuOpen = true },
             dragHandler = dragHandler,
             showDot = cell.hasDot(LocalNotificationDots.current),
             accessibilityActions = allAccessibilityActions,
             swipeUp = swipeUp,
             swipeDown = swipeDown,
+            paused = cell.paused,
         )
         ItemMenu(
             expanded = menuOpen,
@@ -313,6 +317,15 @@ internal fun HomeItem(
             onShortcutClick = { viewModel.launchShortcut(it, anchor.request()) },
             onPinShortcut = { viewModel.pinShortcut(it, cell.app.key) },
             actions = actions,
+        )
+    }
+    if (askingUnpause) {
+        UnpauseWorkDialog(
+            onConfirm = {
+                askingUnpause = false
+                viewModel.unpauseWork()
+            },
+            onDismiss = { askingUnpause = false },
         )
     }
     if (renaming) {

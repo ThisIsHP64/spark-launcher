@@ -640,9 +640,12 @@ private fun DrawerGridGroup(settings: LauncherSettings, viewModel: SettingsViewM
     val screenClass by viewModel.screenClass.collectAsStateWithLifecycle()
     val columns = settings.grid(screenClass).drawerColumns
     val hasWorkProfile by viewModel.hasWorkProfile.collectAsStateWithLifecycle()
+    val hasPrivateSpace by viewModel.hasPrivateSpace.collectAsStateWithLifecycle()
+    // the same tabs the drawer shows: personal always, work when split off, and private space whenever it exists
+    val tabCount = 1 + (if (hasWorkProfile && settings.drawerProfileTabs) 1 else 0) + (if (hasPrivateSpace) 1 else 0)
     SparkGroup {
         panel {
-            DrawerPreview(columns, liveScale, settings.showDrawerLabels, showTabs = hasWorkProfile && settings.drawerProfileTabs)
+            DrawerPreview(columns, liveScale, settings.showDrawerLabels, tabCount = tabCount)
             ScreenClassNote(screenClass)
         }
         panel {

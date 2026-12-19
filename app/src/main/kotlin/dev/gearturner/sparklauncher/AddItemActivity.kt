@@ -54,6 +54,8 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.gearturner.sparklauncher.core.apps.AppsRepository
+import dev.gearturner.sparklauncher.core.apps.ProfilesRepository
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.icons.IconRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
@@ -123,6 +125,8 @@ class AddItemActivity : ComponentActivity() {
 
     @Inject lateinit var overrides: AppOverridesRepository
 
+    @Inject lateinit var profiles: ProfilesRepository
+
     /** read once before the sheet shows, so the requesting app is named the way the user named it */
     private var appOverrides: Map<AppKey, AppOverride> = emptyMap()
 
@@ -154,6 +158,8 @@ class AddItemActivity : ComponentActivity() {
             null
         }
         if (request == null) return finish()
+        // private space apps stay in its drawer tab, so their shortcuts and widgets are never placed elsewhere
+        if (requestUser(request)?.let { profiles.kindOf(it) == ProfileKind.PRIVATE } == true) return finish()
         lifecycleScope.launch {
             // a failed read only costs the custom name, so the sheet still opens under the system name
             appOverrides = try {
@@ -171,6 +177,17 @@ class AddItemActivity : ComponentActivity() {
                 else -> finish()
             }
         }
+    }
+
+    private fun requestUser(request: LauncherApps.PinItemRequest): UserHandle? = try {
+        when (request.requestType) {
+            LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> request.shortcutInfo?.userHandle
+            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> request.getAppWidgetProviderInfo(this)?.profile
+            else -> null
+        }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "unreadable pin request owner", e)
+        null
     }
 
     override fun onEnterAnimationComplete() {
@@ -382,8 +399,9 @@ class AddItemActivity : ComponentActivity() {
             val serial = pinned?.let { userManager.getSerialNumberForUser(it.userHandle) }
             if (pinned == null || serial == null) return@launch finishWith(R.string.add_shortcut_failed)
             val key = ShortcutKey(pinned.`package`, pinned.id, serial)
-            // hidden apps stay out of every picker, and the rest go by the names the user gave them
+            // hidden and private apps stay out of every picker, and the rest go by the names the user gave them
             val pickable = apps.awaitApps()
+                .filter { it.canLeaveDrawer }
                 .filterNot { appOverrides[it.key]?.hidden == true }
                 .map { app -> appOverrides[app.key]?.customLabel?.let { app.copy(label = it) } ?: app }
                 .sortedBy { it.label.lowercase() }

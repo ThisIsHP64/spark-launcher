@@ -61,8 +61,9 @@ class WorkspaceJanitor @Inject constructor(
             combine(settings.settings, apps.apps.filterNotNull(), overrides.overrides, screens.screenClass) { current, installed, appOverrides, screenClass ->
                 if (current.homeMode != HomeMode.HOME_ONLY) return@combine null
                 val collator = Collator.getInstance()
-                // hidden apps and apps the user removed stay off home in this mode
-                val visible = installed.filterNot { appOverrides[it.key]?.let { o -> o.hidden || o.homeRemoved } == true }
+                // hidden apps, apps the user removed, and private apps stay off home in this mode
+                val visible = installed.filter { it.canLeaveDrawer }
+                    .filterNot { appOverrides[it.key]?.let { o -> o.hidden || o.homeRemoved } == true }
                     .sortedWith { a, b -> collator.compare(appOverrides[a.key]?.customLabel ?: a.label, appOverrides[b.key]?.customLabel ?: b.label) }
                     .map { it.key }
                 val grid = current.grid(screenClass)

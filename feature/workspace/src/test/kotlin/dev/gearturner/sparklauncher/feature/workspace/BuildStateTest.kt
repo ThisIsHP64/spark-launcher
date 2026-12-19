@@ -11,9 +11,12 @@ import dev.gearturner.sparklauncher.core.model.Container
 import dev.gearturner.sparklauncher.core.model.ItemType
 import dev.gearturner.sparklauncher.core.model.GridProfile
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import dev.gearturner.sparklauncher.core.model.WorkspaceItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BuildStateTest {
@@ -178,5 +181,28 @@ class BuildStateTest {
         val cell = cellOf(buildState(items, listOf(info("a")), LauncherSettings()))
         assertEquals("a", cell.title)
         assertEquals(false, cell.renamed)
+    }
+
+    @Test
+    fun privateAppsNeverShowOnHome() {
+        val secret = AppInfo(AppKey("com.example.secret", "Main", 11), "secret", isManagedProfile = true, firstInstallTime = 0, profileKind = ProfileKind.PRIVATE)
+        val items = listOf(
+            item(1, "here", Container.Desktop, CellPlacement(0, 0, 0)),
+            WorkspaceItem(2, ItemType.APP, Container.Desktop, CellPlacement(0, 1, 0), secret.key, null),
+        )
+        val state = buildState(items, listOf(info("here"), secret), LauncherSettings())
+        assertEquals(listOf(1L), state.pages.single().map { it.itemId })
+    }
+
+    @Test
+    fun appsOfAPausedProfileAreMarkedPaused() {
+        val mail = AppInfo(AppKey("com.example.mail", "Main", 10), "mail", isManagedProfile = true, firstInstallTime = 0, profileKind = ProfileKind.WORK)
+        val items = listOf(
+            item(1, "here", Container.Desktop, CellPlacement(0, 0, 0)),
+            WorkspaceItem(2, ItemType.APP, Container.Desktop, CellPlacement(0, 1, 0), mail.key, null),
+        )
+        val cells = buildState(items, listOf(info("here"), mail), LauncherSettings(), pausedSerials = setOf(10L)).pages.single().filterIsInstance<HomeCell>()
+        assertFalse(cells.first { it.itemId == 1L }.paused)
+        assertTrue(cells.first { it.itemId == 2L }.paused)
     }
 }

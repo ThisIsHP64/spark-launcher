@@ -1,5 +1,6 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import dev.gearturner.sparklauncher.core.design.steadyShapes
 import androidx.compose.material3.SegmentedListItem
@@ -133,8 +134,9 @@ private fun ResultRow(
         selected = highlighted,
         onClick = onClick,
         shapes = steadyShapes(index, count),
+        colors = LauncherTokens.drawerRowColors(),
         // the grid lays rows out with no gap, so each row carries half of the group's gap on either side
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = ListItemDefaults.SegmentedGap / 2),
+        modifier = Modifier.padding(horizontal = DrawerRowSideInset, vertical = ListItemDefaults.SegmentedGap / 2),
         leadingContent = leading,
         supportingContent = subtitle?.let { text -> { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     ) {
@@ -143,7 +145,7 @@ private fun ResultRow(
 }
 
 @Composable
-private fun VectorIcon(icon: ImageVector) {
+internal fun VectorIcon(icon: ImageVector) {
     Box(
         modifier = Modifier
             .size(RowIconSize)

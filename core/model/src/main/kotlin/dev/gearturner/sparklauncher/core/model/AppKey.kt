@@ -19,6 +19,20 @@ data class AppInfo(
     /** true for any profile other than the main user, such as a work profile or a clone profile */
     val isManagedProfile: Boolean,
     val firstInstallTime: Long,
-    /** true only for a managed work profile, whose apps get their own drawer tab */
-    val isWorkProfile: Boolean = false,
-)
+    val profileKind: ProfileKind = ProfileKind.PERSONAL,
+) {
+    /** a managed work profile, whose apps get their own drawer tab */
+    val isWorkProfile: Boolean get() = profileKind == ProfileKind.WORK
+
+    /** android 15's private space, whose apps stay in its own drawer tab */
+    val isPrivateProfile: Boolean get() = profileKind == ProfileKind.PRIVATE
+
+    /**
+     * private apps never leave the drawer, so nothing private is left on home, in the dock, or in a
+     * picker while the space is locked
+     */
+    val canLeaveDrawer: Boolean get() = profileKind != ProfileKind.PRIVATE
+}
+
+/** which kind of profile an app belongs to, which decides its drawer tab and where it may be placed */
+enum class ProfileKind { PERSONAL, WORK, PRIVATE }

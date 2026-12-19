@@ -103,7 +103,7 @@
         <item quantity="one">Drawer of %1$d column</item>
         <item quantity="other">Drawer of %1$d columns</item>
     </plurals>
-    <string name="settings_drawer_preview_tabs">Personal and work tabs at the top</string>
+    <string name="settings_drawer_preview_tabs">Profile tabs at the top</string>
     <plurals name="settings_drawer_preview_labels">
         <item quantity="one">Drawer of %1$d column with labels</item>
         <item quantity="other">Drawer of %1$d columns with labels</item>

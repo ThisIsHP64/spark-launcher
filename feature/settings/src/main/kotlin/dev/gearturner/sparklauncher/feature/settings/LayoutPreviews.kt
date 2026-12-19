@@ -148,7 +148,8 @@ internal fun GridPreview(grid: GridProfile, showLabels: Boolean, iconScale: Floa
 
 /** a sketch of the app drawer: the search bar, then as many rows of icons as fit */
 @Composable
-internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, showTabs: Boolean = false) {
+internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, tabCount: Int = 1) {
+    val showTabs = tabCount > 1
     val dot = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     // the drawer as it looks with no blur behind it: its opaque sheet and the search field's own fill
@@ -202,11 +203,17 @@ internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, 
             // the personal tab is drawn selected, as the drawer always opens on it
             val tabsLeft = sheetLeft + inset
             val gap = TABS_GAP_DP * unit
-            val tabWidth = (sheetWidth - inset * 2f - gap) / 2f
+            val tabWidth = (sheetWidth - inset * 2f - gap * (tabCount - 1)) / tabCount
             val tabHeight = TABS_DP * unit
             val corner = CornerRadius(TABS_CORNER_DP * unit)
-            drawRoundRect(activeTab, topLeft = Offset(tabsLeft, gridTop), size = Size(tabWidth, tabHeight), cornerRadius = corner)
-            drawRoundRect(searchBar, topLeft = Offset(tabsLeft + tabWidth + gap, gridTop), size = Size(tabWidth, tabHeight), cornerRadius = corner)
+            for (i in 0 until tabCount) {
+                drawRoundRect(
+                    if (i == 0) activeTab else searchBar,
+                    topLeft = Offset(tabsLeft + (tabWidth + gap) * i, gridTop),
+                    size = Size(tabWidth, tabHeight),
+                    cornerRadius = corner,
+                )
+            }
             gridTop += tabHeight + TABS_GAP_DP * unit
         }
         val cellW = (sheetWidth - 2 * side) / columns

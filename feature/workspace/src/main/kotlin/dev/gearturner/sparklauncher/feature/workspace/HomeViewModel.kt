@@ -7,6 +7,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gearturner.sparklauncher.core.apps.AppsRepository
 import dev.gearturner.sparklauncher.core.apps.LaunchRequest
 import dev.gearturner.sparklauncher.core.apps.LaunchResult
+import dev.gearturner.sparklauncher.core.apps.ProfileToggleResult
+import dev.gearturner.sparklauncher.core.apps.ProfilesRepository
+import dev.gearturner.sparklauncher.core.apps.ofKind
+import dev.gearturner.sparklauncher.core.apps.pausedSerials
 import dev.gearturner.sparklauncher.core.apps.ShortcutsRepository
 import dev.gearturner.sparklauncher.core.data.AddResult
 import dev.gearturner.sparklauncher.core.data.AppOverridesRepository
@@ -17,6 +21,7 @@ import dev.gearturner.sparklauncher.core.data.WorkspaceRepository
 import dev.gearturner.sparklauncher.core.data.labelFor
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import dev.gearturner.sparklauncher.core.model.AppOverride
 import dev.gearturner.sparklauncher.core.model.hiddenPackageOwners
 import dev.gearturner.sparklauncher.core.model.AppShortcut
@@ -57,6 +62,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -84,6 +90,8 @@ data class HomeCell(
     /** only app items have swipe actions, and a target that is gone is left out so the default swipe applies */
     val swipeUp: SwipeChoice? = null,
     val swipeDown: SwipeChoice? = null,
+    /** its profile is paused, so it is drawn greyed out and a tap offers to unpause instead of launching */
+    val paused: Boolean = false,
 ) : HomeTile {
     val iconSource: IconSource
         get() = shortcut?.let { IconSource.Shortcut(it, app.key) } ?: IconSource.App(app.key)
@@ -118,6 +126,9 @@ data class HomeUiState(
 
 sealed interface HomeEvent {
     data class LaunchFailed(val label: String) : HomeEvent
+
+    /** the system refused to unpause work, most often because spark is not the default home app */
+    data object ProfileChangeFailed : HomeEvent
     data class ShortcutAdded(val result: AddResult) : HomeEvent
     data object DropRefused : HomeEvent
     data object SwipeNotSaved : HomeEvent
@@ -135,6 +146,7 @@ class HomeViewModel @Inject constructor(
     private val widgetHost: WidgetHostManager,
     private val iconPacks: IconPackRepository,
     private val screens: ScreenClassSource,
+    private val profiles: ProfilesRepository,
 ) : ViewModel() {
 
     @Volatile
@@ -147,13 +159,13 @@ class HomeViewModel @Inject constructor(
     @Volatile
     private var latestItems: List<WorkspaceItem> = emptyList()
 
-    // shortcut and override state travel together so the main combine stays within five sources
-    private val decorations = combine(
+        private val decorations = combine(
         shortcuts.pinned,
         overrides.overrides.onEach { latestOverrides = it },
         widgets.providers,
-    ) { pinned, appOverrides, providers ->
-        Triple(pinned, appOverrides, providers)
+        profiles.profiles,
+    ) { pinned, appOverrides, providers, states ->
+        Decorations(pinned, appOverrides, providers, states.pausedSerials())
     }
 
     val state: StateFlow<HomeUiState> = combine(
@@ -162,19 +174,27 @@ class HomeViewModel @Inject constructor(
         settingsRepository.settings,
         decorations,
         screens.screenClass,
-    ) { items, installed, settings, (pinned, appOverrides, providers), screenClass ->
+    ) { items, installed, settings, (pinned, appOverrides, providers, paused), screenClass ->
         val grid = settings.grid(screenClass)
         if (installed == null) {
             HomeUiState(loading = true, settings = settings, grid = grid)
         } else {
             // without host access the pinned list reads empty, so placed shortcuts are trusted as is
             val pinnedOrNull = pinned.takeIf { shortcuts.hasHostPermission }
-            buildState(items, installed, settings, pinnedOrNull, appOverrides, providers.associateBy { it.key }, grid)
+            buildState(items, installed, settings, pinnedOrNull, appOverrides, providers.associateBy { it.key }, grid, paused)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
     init {
         viewModelScope.launch { applyDefaultLayoutOnce() }
+    }
+
+    /** unpauses the work profile from a paused app's prompt; home redraws once the system reports it */
+    fun unpauseWork() {
+        val work = profiles.profiles.value.ofKind(ProfileKind.WORK) ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (profiles.setPaused(work.serial, false) is ProfileToggleResult.Failed) events.send(HomeEvent.ProfileChangeFailed)
+        }
     }
 
     fun launch(cell: HomeCell, request: LaunchRequest) {
@@ -190,8 +210,9 @@ class HomeViewModel @Inject constructor(
         if (result is LaunchResult.Failed) events.trySend(HomeEvent.LaunchFailed(action.label))
     }
 
-    /** apps a swipe can open, named the way the user sees them elsewhere; hidden apps are left out */
+    /** apps a swipe can open, named the way the user sees them elsewhere; hidden and private apps are left out */
     fun swipeApps(): List<AppInfo> = apps.apps.value.orEmpty()
+        .filter { it.canLeaveDrawer }
         .filterNot { latestOverrides[it.key]?.hidden == true }
         .map { it.copy(label = latestOverrides.labelFor(it.key, it.label)) }
         .sortedBy { it.label.lowercase() }
@@ -509,10 +530,13 @@ internal fun buildState(
     appOverrides: Map<AppKey, AppOverride> = emptyMap(),
     widgetProviders: Map<AppKey, WidgetProvider> = emptyMap(),
     grid: GridProfile = settings.grid(ScreenClass.COMPACT),
+    pausedSerials: Set<Long> = emptySet(),
 ): HomeUiState {
     val byKey: Map<AppKey, AppInfo> = installed.associateBy { it.key }
     fun WorkspaceItem.toCell(): HomeCell? {
-        val installedInfo = app?.let(byKey::get) ?: return null
+        // private apps never show on home, even if one was stored there before it moved into the space
+        val installedInfo = app?.let(byKey::get)?.takeIf { it.canLeaveDrawer } ?: return null
+        val paused = installedInfo.key.userSerial in pausedSerials
         val appLabel = appOverrides.labelFor(installedInfo.key, installedInfo.label)
         // the cell carries the app under the name the user gave it, so menus and dialogs show that name
         val info = installedInfo.copy(label = appLabel)
@@ -526,6 +550,7 @@ internal fun buildState(
                     // a swipe target that is gone resolves to null, which hands the swipe back to home
                     swipeUp = resolveSwipe(override?.swipeUp, byKey, appOverrides, pinned),
                     swipeDown = resolveSwipe(override?.swipeDown, byKey, appOverrides, pinned),
+                    paused = paused,
                 )
             }
             ItemType.SHORTCUT -> {
@@ -533,7 +558,7 @@ internal fun buildState(
                 val live = pinned?.let { it[key] ?: return null }
                 // a shortcut's stored title is its label from when it was placed, so it is not a rename
                 val title = customTitle ?: live?.shortLabel ?: appLabel
-                HomeCell(id, info, title, placement, shortcut = key, renamed = live != null && customTitle != live.shortLabel)
+                HomeCell(id, info, title, placement, shortcut = key, renamed = live != null && customTitle != live.shortLabel, paused = paused)
             }
             ItemType.FOLDER, ItemType.WIDGET -> null
         }
@@ -564,3 +589,11 @@ internal fun buildState(
         .sortedBy { it.placement.cellX }
     return HomeUiState(loading = false, pages = pages, dock = dock, settings = settings, grid = grid)
 }
+
+/** what home draws on top of the stored layout, kept together so the main combine stays within five sources */
+private data class Decorations(
+    val pinned: Map<ShortcutKey, AppShortcut>,
+    val overrides: Map<AppKey, AppOverride>,
+    val providers: List<WidgetProvider>,
+    val pausedSerials: Set<Long>,
+)

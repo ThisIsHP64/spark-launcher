@@ -1,6 +1,8 @@
 package dev.gearturner.sparklauncher.core.design
 
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,6 +31,37 @@ object LauncherTokens {
      */
     val PlaceholderColor: Color
         @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHighest
+
+    /** the color an app of a paused work profile keeps: none, so it reads as asleep; pixel launcher */
+    const val PausedIconSaturation: Float = 0f
+
+    /** how opaque a paused app's icon and label stay, still legible on any wallpaper */
+    const val PausedAlpha: Float = 0.6f
+
+    /** the side inset of everything spanning the drawer: the search bar, the profile tabs, and the rows under them */
+    val DrawerInset: Dp = 16.dp
+
+    /**
+     * the drawer's rows, for search results and profile controls, colored like the profile tabs above
+     * them: the tabs' track as the row and their highlight for the row the go key opens
+     */
+    @Composable
+    fun drawerRowColors(): ListItemColors {
+        val scheme = MaterialTheme.colorScheme
+        return ListItemDefaults.segmentedColors(
+            containerColor = scheme.surfaceContainerHighest,
+            selectedContainerColor = scheme.primaryContainer,
+            selectedContentColor = scheme.onPrimaryContainer,
+            selectedSupportingContentColor = scheme.onPrimaryContainer,
+        )
+    }
+
+    /** how far the top hit's halo reaches past its icon on every side */
+    val TopHitHaloSpread: Dp = 6.dp
+
+    /** the halo behind the app the keyboard's go key opens, the same role as the profile tabs' highlight */
+    val TopHitHaloColor: Color
+        @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primaryContainer
 
     /** how far an icon grows while a finger rests on it, before its menu opens; pixel launcher */
     const val IconPressScale: Float = 1.08f

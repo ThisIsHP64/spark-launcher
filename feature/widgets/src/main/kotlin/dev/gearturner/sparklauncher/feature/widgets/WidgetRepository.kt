@@ -10,6 +10,8 @@ import android.os.UserManager
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gearturner.sparklauncher.core.apps.AppsRepository
+import dev.gearturner.sparklauncher.core.apps.ProfilesRepository
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import dev.gearturner.sparklauncher.core.apps.di.ApplicationScope
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.WidgetSizeSpec
@@ -50,12 +52,13 @@ class WidgetRepository @Inject constructor(
     private val launcherApps: LauncherApps,
     private val userManager: UserManager,
     private val hostManager: WidgetHostManager,
+    private val profiles: ProfilesRepository,
     apps: AppsRepository,
     @ApplicationScope scope: CoroutineScope,
 ) {
     private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** every widget from every profile, refreshed when apps change */
+    /** every widget from every profile but private space, whose apps stay in the drawer, refreshed when apps change */
     val providers: StateFlow<List<WidgetProvider>> = merge(apps.packageChanges.map { }, refreshRequests)
         .onStart { emit(Unit) }
         .conflate()
@@ -121,7 +124,9 @@ class WidgetRepository @Inject constructor(
 
     private fun load(): List<WidgetProvider> {
         val creators = createScreens()
-        return launcherApps.profiles.flatMap { user -> loadProfile(user, creators) }
+        return launcherApps.profiles
+            .filter { profiles.kindOf(it) != ProfileKind.PRIVATE }
+            .flatMap { user -> loadProfile(user, creators) }
     }
 
     private fun loadProfile(user: UserHandle, creators: Set<ComponentName>): List<WidgetProvider> =

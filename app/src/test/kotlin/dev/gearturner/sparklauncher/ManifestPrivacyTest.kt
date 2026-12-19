@@ -70,6 +70,16 @@ class ManifestPrivacyTest {
     }
 
     @Test
+    fun privateSpaceUsesOnlyTheNormalHiddenProfilesPermission() {
+        findMergedManifests().forEach { manifest ->
+            val requested = readRequestedPermissions(manifest)
+            assertTrue("android.permission.ACCESS_HIDDEN_PROFILES" in requested)
+            // the full variant is for system apps and would see more than the home app needs
+            assertFalse("android.permission.ACCESS_HIDDEN_PROFILES_FULL" in requested)
+        }
+    }
+
+    @Test
     fun accessibilityServiceCannotReadTheScreen() {
         val config = File("src/main/res/xml/accessibility_service.xml")
         assertTrue("accessibility config not found", config.isFile)

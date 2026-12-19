@@ -44,6 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
@@ -119,6 +126,9 @@ fun AppIcon(
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
     swipeUp: (() -> Unit)? = null,
     swipeDown: (() -> Unit)? = null,
+    paused: Boolean = false,
+    highlighted: Boolean = false,
+    labelInset: Dp = 0.dp,
 ) {
     val bitmap = rememberIcon(source, iconSize)
     SideEffect { anchor.icon = bitmap }
@@ -140,9 +150,17 @@ fun AppIcon(
         accessibilityActions = accessibilityActions,
         swipeUp = swipeUp,
         swipeDown = swipeDown,
+        paused = paused,
+        highlighted = highlighted,
+        labelInset = labelInset,
     ) {
         if (bitmap != null) {
-            Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(iconSize))
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                colorFilter = if (paused) PausedFilter else null,
+                modifier = Modifier.size(iconSize),
+            )
         } else {
             // a neutral plate keeps the grid stable while the icon loads or if it failed to render
             Box(
@@ -172,9 +190,15 @@ fun LauncherTile(
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
     swipeUp: (() -> Unit)? = null,
     swipeDown: (() -> Unit)? = null,
+    paused: Boolean = false,
+    highlighted: Boolean = false,
+    labelInset: Dp = 0.dp,
     icon: @Composable () -> Unit,
 ) {
     val hasNotifications = stringResource(R.string.ui_has_notifications)
+    val pausedState = stringResource(R.string.ui_paused)
+    val haloColor = LauncherTokens.TopHitHaloColor
+    val haloShape = rememberIconShape()
     val haptics = LocalHapticFeedback.current
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Column(
@@ -196,7 +220,9 @@ fun LauncherTile(
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 if (labelStyle == LabelStyle.Hidden) contentDescription = label
-                if (dotColor != null) stateDescription = hasNotifications
+                // a paused app says so first, since that is why tapping it will not open it
+                val states = listOfNotNull(pausedState.takeIf { paused }, hasNotifications.takeIf { dotColor != null })
+                if (states.isNotEmpty()) stateDescription = states.joinToString(", ")
                 if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
                 onClick(label = label) {
                     onClick()
@@ -207,7 +233,7 @@ fun LauncherTile(
                     true
                 }
             }
-            .padding(4.dp),
+            .padding(TilePadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -216,7 +242,9 @@ fun LauncherTile(
             modifier = Modifier
                 .size(iconSize)
                 .launchAnchor(anchor)
-                .graphicsLayer { alpha = if (anchor.hidden || anchor.coveredByFloatingIcon) 0f else 1f },
+                // drawn ahead of the layer below, whose alpha would otherwise clip it to the icon's bounds
+                .then(if (highlighted) Modifier.topHitHalo(haloColor, haloShape, anchor, paused) else Modifier)
+                .graphicsLayer { alpha = if (anchor.hidden || anchor.coveredByFloatingIcon) 0f else if (paused) LauncherTokens.PausedAlpha else 1f },
             contentAlignment = Alignment.Center,
         ) {
             // the icon is cut away around the dot so wallpaper shows through, like the pixel badge
@@ -246,7 +274,12 @@ fun LauncherTile(
         if (labelStyle != LabelStyle.Hidden) {
             Spacer(modifier = Modifier.height(6.dp))
             // the label travels with the dragged copy, so it leaves the source spot along with the icon
-            Box(modifier = Modifier.graphicsLayer { alpha = if (anchor.hidden) 0f else 1f }) {
+            // [labelInset] keeps a long label short of the tile's edge, so the widest one can end on a line the layout chose
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = labelInset)
+                    .graphicsLayer { alpha = if (anchor.hidden) 0f else if (paused) LauncherTokens.PausedAlpha else 1f },
+            ) {
                 IconLabel(label, labelStyle)
             }
         }
@@ -335,3 +368,21 @@ private const val DOT_FRACTION = 0.27f
 private val KNOCKOUT_GAP = 3.dp
 private const val AMBIENT_SHADOW_ALPHA = 0.6f
 private const val KEY_SHADOW_ALPHA = 0.85f
+
+// greys a paused app out while keeping its shape and contrast, so it is still recognizable
+private val PausedFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(LauncherTokens.PausedIconSaturation) })
+
+/**
+ * a solid halo in the icon's own shape, reaching [LauncherTokens.TopHitHaloSpread] past it on every
+ * side, so it marks the icon alone and no label can cover it. it fades with the icon it surrounds.
+ */
+private fun Modifier.topHitHalo(color: Color, shape: Shape, anchor: LaunchAnchor, paused: Boolean): Modifier = drawBehind {
+    val alpha = if (anchor.hidden || anchor.coveredByFloatingIcon) 0f else if (paused) LauncherTokens.PausedAlpha else 1f
+    if (alpha == 0f) return@drawBehind
+    val spread = LauncherTokens.TopHitHaloSpread.toPx()
+    val outline = shape.createOutline(Size(size.width + spread * 2f, size.height + spread * 2f), layoutDirection, this)
+    translate(-spread, -spread) { drawOutline(outline, color, alpha = alpha) }
+}
+
+/** the room a tile keeps around its icon and label on every side */
+val TilePadding: Dp = 4.dp

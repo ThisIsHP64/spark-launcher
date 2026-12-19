@@ -1,5 +1,9 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
 import dev.gearturner.sparklauncher.core.design.SparkSymbols
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -11,7 +15,6 @@ import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -70,6 +73,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -111,17 +115,31 @@ import dev.gearturner.sparklauncher.core.ui.MenuAction
 import dev.gearturner.sparklauncher.core.ui.MenuGroup
 import dev.gearturner.sparklauncher.core.ui.DismissOnStop
 import dev.gearturner.sparklauncher.core.ui.RenameDialog
+import dev.gearturner.sparklauncher.core.ui.UnpauseWorkDialog
 import dev.gearturner.sparklauncher.core.ui.SwipeActionsDialog
 import dev.gearturner.sparklauncher.core.ui.BaseIconSize
+import dev.gearturner.sparklauncher.core.ui.TilePadding
 import dev.gearturner.sparklauncher.core.ui.DrawerController
 import dev.gearturner.sparklauncher.core.ui.LabelStyle
 import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 
 
 /** one inset for the top and sides so the search bar sits evenly inside the sheet */
-private val SearchBarInset = 16.dp
+private val SearchBarInset = LauncherTokens.DrawerInset
 private val DrawerCellPadding = 8.dp
-private val TopHitInset = 4.dp
+
+
+// app cells take this from the sheet's edge and center their icons in what is left
+internal val DrawerGridSidePadding = 8.dp
+
+/**
+ * full width rows sit in the same grid, so they add the rest of the drawer inset themselves and line
+ * up with the search bar and profile tabs above them
+ */
+internal val DrawerRowSideInset = LauncherTokens.DrawerInset - DrawerGridSidePadding
+
+// a label filling its cell on an edge column then ends on the drawer inset, in line with the bars above
+private val DrawerLabelInset = DrawerRowSideInset - TilePadding
 private val ProfileToggleHeight = 48.dp
 
 // separate rounded rectangles with one fixed shape, like the quick settings tiles, so only color marks the selection
@@ -141,7 +159,11 @@ fun AppDrawer(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val personalGrid = rememberLazyGridState()
     val workGrid = rememberLazyGridState()
-    val pagerState = rememberPagerState { DrawerTab.entries.size }
+    val privateGrid = rememberLazyGridState()
+    val pagerState = rememberPagerState { state.tabs.size }
+    val tabs by rememberUpdatedState(state.tabs)
+    // set by the search result that unlocks a hidden private space, so its tab is brought into view once it appears
+    var revealPrivate by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // the field owns its text so typing never waits on the view model, which kept resetting the cursor
     val searchState = rememberTextFieldState()
@@ -160,7 +182,16 @@ fun AppDrawer(
     }
     // the page in view decides which profile search and the go key work on, whether reached by tap or swipe
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { viewModel.selectTab(DrawerTab.entries[it]) }
+        snapshotFlow { tabs.getOrElse(pagerState.currentPage) { DrawerTab.PERSONAL } }.collect(viewModel::selectTab)
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { revealPrivate && DrawerTab.PRIVATE in tabs }.collect { ready ->
+            if (ready) {
+                revealPrivate = false
+                searchState.clearText()
+                pagerState.animateScrollToPage(tabs.indexOf(DrawerTab.PRIVATE))
+            }
+        }
     }
     // the highlighted top hit is what the go key opens, so it has to stay in view as the query changes.
     // requests rather than suspending scrolls, since a page never shown has no layout to wait for
@@ -168,6 +199,7 @@ fun AppDrawer(
         if (state.query.isNotBlank()) {
             personalGrid.requestScrollToItem(0)
             workGrid.requestScrollToItem(0)
+            privateGrid.requestScrollToItem(0)
         }
     }
     // an app lifted out of search results heads for home, so the keyboard must not cover the dock
@@ -189,7 +221,9 @@ fun AppDrawer(
                 searchState.clearText()
                 personalGrid.requestScrollToItem(0)
                 workGrid.requestScrollToItem(0)
+                privateGrid.requestScrollToItem(0)
                 pagerState.requestScrollToPage(0)
+                revealPrivate = false
                 viewModel.selectTab(DrawerTab.PERSONAL)
             }
         }
@@ -206,6 +240,8 @@ fun AppDrawer(
                         AddResult.NoSpace -> R.string.drawer_no_space
                     },
                 )
+                DrawerEvent.ProfileChangeFailed -> resources.getString(R.string.drawer_profile_change_failed)
+                DrawerEvent.PrivateSpaceUnavailable -> resources.getString(R.string.drawer_private_unavailable)
             }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
@@ -310,8 +346,9 @@ fun AppDrawer(
                             .padding(32.dp),
                     )
                 }
-                if (state.hasWorkProfile) {
+                if (state.hasTabs) {
                     ProfileTabs(
+                        tabs = state.tabs,
                         pagerState = pagerState,
                         onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
                     )
@@ -320,24 +357,32 @@ fun AppDrawer(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
                     ) { page ->
-                        val tab = DrawerTab.entries[page]
+                        val tab = state.tabs.getOrElse(page) { DrawerTab.PERSONAL }
                         DrawerGrid(
+                            tab = tab,
                             entries = state.entriesFor(tab),
                             state = state,
-                            gridState = if (tab == DrawerTab.WORK) workGrid else personalGrid,
+                            gridState = when (tab) {
+                                DrawerTab.PERSONAL -> personalGrid
+                                DrawerTab.WORK -> workGrid
+                                DrawerTab.PRIVATE -> privateGrid
+                            },
                             searchOnly = searchOnly,
                             viewModel = viewModel,
                             drawer = drawer,
+                            onRevealPrivate = { revealPrivate = true },
                         )
                     }
                 } else {
                     DrawerGrid(
+                        tab = DrawerTab.PERSONAL,
                         entries = state.entries,
                         state = state,
                         gridState = personalGrid,
                         searchOnly = searchOnly,
                         viewModel = viewModel,
                         drawer = drawer,
+                        onRevealPrivate = { revealPrivate = true },
                     )
                 }
             }
@@ -346,25 +391,39 @@ fun AppDrawer(
 }
 
 /**
- * how much of each tile the highlight covers at a pager position from 0 (personal) to 1 (work).
- * the leading edge crosses during the first half of a swipe and the trailing edge during the second,
- * so halfway through the highlight spans both tiles before settling on the destination.
+ * the highlight's span in tile units, from its start edge to its end edge, at a pager position from 0
+ * to [count] - 1. between two tabs the leading edge crosses during the first half of a swipe and the
+ * trailing edge during the second, so halfway through the highlight spans both tiles before settling.
  */
+internal fun highlightSpan(progress: Float, count: Int): Pair<Float, Float> {
+    if (count < 2) return 0f to 1f
+    val p = progress.coerceIn(0f, (count - 1).toFloat())
+    val from = floor(p).toInt().coerceAtMost(count - 2)
+    val f = p - from
+    val start = from + (f * 2f - 1f).coerceIn(0f, 1f)
+    val end = from + 1 + (f * 2f).coerceIn(0f, 1f)
+    return start to end
+}
+
+/** how much of tile [index] a highlight spanning [span] covers, from 0 to 1 */
+internal fun tileCoverage(span: Pair<Float, Float>, index: Int): Float =
+    (min(span.second, index + 1f) - max(span.first, index.toFloat())).coerceIn(0f, 1f)
+
+/** how much of each of two tiles the highlight covers at a pager position from 0 (personal) to 1 (work) */
 internal fun profileHighlight(progress: Float): Pair<Float, Float> {
-    val p = progress.coerceIn(0f, 1f)
-    val personal = 1f - (p * 2f - 1f).coerceIn(0f, 1f)
-    val work = (p * 2f).coerceIn(0f, 1f)
-    return personal to work
+    val span = highlightSpan(progress, 2)
+    return tileCoverage(span, 0) to tileCoverage(span, 1)
 }
 
 @Composable
-private fun ProfileTabs(pagerState: PagerState, onSelect: (Int) -> Unit) {
+private fun ProfileTabs(tabs: List<DrawerTab>, pagerState: PagerState, onSelect: (Int) -> Unit) {
     // read lazily so dragging redraws the highlight without recomposing the drawer every frame
     val progress = { pagerState.currentPage + pagerState.currentPageOffsetFraction }
     // theme roles rather than fixed colors, so the toggle follows the wallpaper like the rest of the system
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val highlight = MaterialTheme.colorScheme.primaryContainer
     val tileShape = MaterialTheme.shapes.large
+    val count = tabs.size
     Row(
         horizontalArrangement = Arrangement.spacedBy(ProfileToggleGap),
         modifier = Modifier
@@ -375,31 +434,31 @@ private fun ProfileTabs(pagerState: PagerState, onSelect: (Int) -> Unit) {
             .drawBehind {
                 val gap = ProfileToggleGap.toPx()
                 val corner = CornerRadius(tileShape.topStart.toPx(size, this))
-                val tile = (size.width - gap) / 2f
-                val (personal, work) = profileHighlight(progress())
-                // edges are worked out left to right, then mirrored so the highlight follows the row in rtl
-                val start = (tile + gap) * (1f - personal)
-                val end = tile + (tile + gap) * work
+                val tile = (size.width - gap * (count - 1)) / count
+                val (spanStart, spanEnd) = highlightSpan(progress(), count)
+                // an edge moving across one tile also crosses the gap after it, so edges step by tile plus gap.
+                // they are worked out left to right, then mirrored so the highlight follows the row in rtl
+                val start = spanStart * (tile + gap)
+                val end = spanEnd * (tile + gap) - gap
                 val rtl = layoutDirection == LayoutDirection.Rtl
                 fun x(left: Float, right: Float) = if (rtl) size.width - right else left
-                drawRoundRect(track, Offset(0f, 0f), Size(tile, size.height), corner)
-                drawRoundRect(track, Offset(tile + gap, 0f), Size(tile, size.height), corner)
+                for (i in 0 until count) {
+                    drawRoundRect(track, Offset(x(i * (tile + gap), i * (tile + gap) + tile), 0f), Size(tile, size.height), corner)
+                }
                 drawRoundRect(highlight, Offset(x(start, end), 0f), Size(end - start, size.height), corner)
             },
     ) {
-        DrawerTab.entries.forEachIndexed { index, tab ->
+        tabs.forEachIndexed { index, tab ->
             val (label, icon) = when (tab) {
                 DrawerTab.PERSONAL -> R.string.drawer_tab_personal to SparkSymbols.Person
                 DrawerTab.WORK -> R.string.drawer_tab_work to SparkSymbols.Work
+                DrawerTab.PRIVATE -> R.string.drawer_tab_private to SparkSymbols.Lock
             }
             ProfileTile(
                 label = stringResource(label),
                 icon = icon,
                 selected = pagerState.currentPage == index,
-                coverage = {
-                    val (personal, work) = profileHighlight(progress())
-                    if (tab == DrawerTab.PERSONAL) personal else work
-                },
+                coverage = { tileCoverage(highlightSpan(progress(), count), index) },
                 onClick = { onSelect(index) },
                 modifier = Modifier.weight(1f),
             )
@@ -438,26 +497,53 @@ private fun ProfileTile(
 
 @Composable
 private fun DrawerGrid(
+    tab: DrawerTab,
     entries: List<DrawerEntry>,
     state: DrawerUiState,
     gridState: LazyGridState,
     searchOnly: Boolean,
     viewModel: DrawerViewModel,
     drawer: DrawerController,
+    onRevealPrivate: () -> Unit,
 ) {
+    val privateSpaceName = stringResource(R.string.drawer_private_space)
     LazyVerticalGrid(
         columns = GridCells.Fixed(state.columns),
         state = gridState,
         contentPadding = PaddingValues(
-            start = 8.dp,
-            end = 8.dp,
+            start = DrawerGridSidePadding,
+            end = DrawerGridSidePadding,
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
         ),
         modifier = Modifier.fillMaxSize(),
     ) {
         val topHit = state.topHit
         state.results.calculation?.let { calculatorRow(state.query.trim(), it) }
-        val shown = if (searchOnly && state.query.isBlank()) emptyList() else entries
+        // the profile's own controls lead its tab while browsing, and step aside for a search
+        if (state.query.isBlank()) {
+            when (tab) {
+                DrawerTab.WORK -> workPauseRow(state.workPaused, viewModel::setWorkPaused)
+                DrawerTab.PRIVATE -> if (state.privateLocked) {
+                    privateSpaceLocked { viewModel.setPrivateLocked(false) }
+                } else {
+                    privateSpaceRows(
+                        hasSettings = viewModel.hasPrivateSpaceSettings,
+                        onLock = { viewModel.setPrivateLocked(true) },
+                        onSettings = viewModel::openPrivateSpaceSettings,
+                        onInstall = viewModel::installPrivateApps,
+                    )
+                }
+                DrawerTab.PERSONAL -> Unit
+            }
+        }
+        if (tab == DrawerTab.PERSONAL && state.privateSpaceFindable && namesPrivateSpace(state.query, privateSpaceName)) {
+            privateSpaceHit {
+                onRevealPrivate()
+                viewModel.setPrivateLocked(false)
+            }
+        }
+        // private apps are never on home, so in home only mode their tab is the one place they are listed
+        val shown = if (searchOnly && state.query.isBlank() && tab != DrawerTab.PRIVATE) emptyList() else entries
         items(shown, key = { entry -> entry.app.key.toString() }) { entry ->
             DrawerItem(
                 entry = entry,
@@ -506,11 +592,13 @@ private fun DrawerItem(
     var renaming by remember { mutableStateOf(false) }
     var changingIcon by remember { mutableStateOf(false) }
     var editingSwipes by remember { mutableStateOf(false) }
+    var askingUnpause by remember { mutableStateOf(false) }
     DismissOnStop {
         menuOpen = false
         renaming = false
         changingIcon = false
         editingSwipes = false
+        askingUnpause = false
     }
     val anchor = rememberLaunchAnchor()
     val actions = drawerItemActions(
@@ -522,23 +610,13 @@ private fun DrawerItem(
     val dragController = LocalDragController.current
     val canUninstall = viewModel.canUninstall(app)
     val dragHandler = remember(dragController, app.key, canUninstall, drawer, app.label) {
-        dragController?.let { controller ->
+        // a private app cannot be placed anywhere, so there is nothing to drag it to
+        dragController?.takeIf { app.canLeaveDrawer }?.let { controller ->
             drawerDragHandler(controller, drawer, anchor, DragPayload.NewApp(app.key, canUninstall), app.label) { menuOpen = false }
         }
     }
-    // the top hit sits on a tinted plate so it is obvious which app the keyboard's go key opens;
-    // the paddings add up to the same height as a plain cell so the grid does not jump
-    val plate = if (topHit) {
-        Modifier
-            .padding(TopHitInset)
-            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.largeIncreased)
-            .padding(vertical = DrawerCellPadding - TopHitInset)
-    } else {
-        Modifier.padding(vertical = DrawerCellPadding)
-    }
     Box(
-        modifier = Modifier
-            .then(plate),
+        modifier = Modifier.padding(vertical = DrawerCellPadding),
         contentAlignment = Alignment.Center,
     ) {
         AppIcon(
@@ -547,10 +625,14 @@ private fun DrawerItem(
             iconSize = BaseIconSize * iconScale,
             labelStyle = if (showLabels || topHit) LabelStyle.OnSurface else LabelStyle.Hidden,
             anchor = anchor,
-            onClick = { viewModel.launch(app, anchor.request()) },
+            onClick = { if (entry.paused) askingUnpause = true else viewModel.launch(app, anchor.request()) },
             onLongClick = { menuOpen = true },
             dragHandler = dragHandler,
             showDot = app.key.dotKey in LocalNotificationDots.current,
+            paused = entry.paused,
+            // a halo in the icon's shape marks what the keyboard's go key opens
+            highlighted = topHit,
+            labelInset = DrawerLabelInset,
         )
         ItemMenu(
             expanded = menuOpen,
@@ -559,8 +641,17 @@ private fun DrawerItem(
             owner = app.key,
             loadShortcuts = { viewModel.menuShortcuts(app) },
             onShortcutClick = { viewModel.launchShortcut(it, anchor.request()) },
-            onPinShortcut = { viewModel.pinShortcut(it, app.key) },
+            onPinShortcut = if (app.canLeaveDrawer) { shortcut -> viewModel.pinShortcut(shortcut, app) } else null,
             actions = actions,
+        )
+    }
+    if (askingUnpause) {
+        UnpauseWorkDialog(
+            onConfirm = {
+                askingUnpause = false
+                viewModel.setWorkPaused(false)
+            },
+            onDismiss = { askingUnpause = false },
         )
     }
     if (renaming) {
@@ -626,8 +717,10 @@ private fun drawerItemActions(
     val picker = LocalWidgetPicker.current
     val drawer = LocalDrawer.current
     return buildList {
-        add(MenuAction(addToHome, SparkSymbols.AddHome) { viewModel.addToHome(app) })
-        if (picker != null && viewModel.hasWidgets(app)) {
+        // a private app stays in its tab, so nothing here may place it or its widgets elsewhere
+        val placeable = app.canLeaveDrawer
+        if (placeable) add(MenuAction(addToHome, SparkSymbols.AddHome) { viewModel.addToHome(app) })
+        if (placeable && picker != null && viewModel.hasWidgets(app)) {
             add(
                 MenuAction(widgets, SparkSymbols.Widgets) {
                     drawer?.close()
@@ -638,8 +731,9 @@ private fun drawerItemActions(
         add(MenuAction(appInfo, SparkSymbols.Info) { viewModel.openAppInfo(app, anchor.request()) })
         add(MenuAction(rename, SparkSymbols.Edit, onClick = onRename))
         if (viewModel.canChangeIcon(entry)) add(MenuAction(changeIcon, SparkSymbols.Image, onClick = onChangeIcon))
-        add(MenuAction(swipeActions, SparkSymbols.SwipeVertical, onClick = onSwipeActions))
-        add(MenuAction(hide, SparkSymbols.VisibilityOff) { viewModel.setHidden(app, true) })
+        if (placeable) add(MenuAction(swipeActions, SparkSymbols.SwipeVertical, onClick = onSwipeActions))
+        // the hidden apps page leaves private apps out, so one hidden here could never be restored
+        if (placeable) add(MenuAction(hide, SparkSymbols.VisibilityOff) { viewModel.setHidden(app, true) })
         if (viewModel.canUninstall(app)) {
             add(MenuAction(uninstall, SparkSymbols.Delete, MenuGroup.Destructive) { viewModel.uninstall(app) })
         }

@@ -11,6 +11,7 @@ import android.util.Log
 import dev.gearturner.sparklauncher.core.apps.di.ApplicationScope
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppShortcut
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,6 +38,7 @@ class ShortcutsRepository @Inject constructor(
     private val launcherApps: LauncherApps,
     private val userManager: UserManager,
     private val apps: AppsRepository,
+    private val profiles: ProfilesRepository,
     @ApplicationScope scope: CoroutineScope,
 ) {
     @Volatile
@@ -126,15 +128,15 @@ class ShortcutsRepository @Inject constructor(
     }
 
     /**
-     * every enabled, labelled shortcut of every app in every profile, for search and the swipe picker. it is read on demand rather
-     * than kept in memory because only an open search needs it.
+     * every enabled, labelled shortcut of every app outside private space, for search and the swipe picker. it is read on
+     * demand rather than kept in memory because only an open search needs it.
      */
     suspend fun allLaunchable(): List<AppShortcut> = withContext(Dispatchers.IO) {
         if (!hasHostPermission) return@withContext emptyList()
         val query = ShortcutQuery().setQueryFlags(
             ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_PINNED,
         )
-        launcherApps.profiles.flatMap { user ->
+        placeableProfiles().flatMap { user ->
             val serial = userManager.getSerialNumberForUser(user)
             queryOrEmpty(query, user).filter { it.isEnabled && hasUsableLabel(it.shortLabel, it.longLabel) }.map { it.toModel(serial) }
         }.distinctBy { it.key }
@@ -155,7 +157,7 @@ class ShortcutsRepository @Inject constructor(
         if (!hasHostPermission) return emptyMap()
         val index = HashMap<ShortcutKey, ShortcutInfo>()
         val result = HashMap<ShortcutKey, AppShortcut>()
-        for (user in launcherApps.profiles) {
+        for (user in placeableProfiles()) {
             val serial = userManager.getSerialNumberForUser(user)
             val query = ShortcutQuery().setQueryFlags(ShortcutQuery.FLAG_MATCH_PINNED)
             for (info in queryOrEmpty(query, user)) {
@@ -167,6 +169,10 @@ class ShortcutsRepository @Inject constructor(
         pinnedIndex = index
         return result
     }
+
+    // private space shortcuts never leave its drawer tab, so they are left out of search, pickers, and pins
+    private fun placeableProfiles(): List<UserHandle> =
+        launcherApps.profiles.filter { profiles.kindOf(it) != ProfileKind.PRIVATE }
 
     private fun queryOrEmpty(query: ShortcutQuery, user: UserHandle): List<ShortcutInfo> = try {
         launcherApps.getShortcuts(query, user).orEmpty()

@@ -1,5 +1,8 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.apps.ProfilesRepository
+import dev.gearturner.sparklauncher.core.apps.ofKind
+import dev.gearturner.sparklauncher.core.model.ProfileKind
 import android.content.Intent
 import dev.gearturner.sparklauncher.core.apps.NotificationDots
 
@@ -54,6 +57,7 @@ class SettingsViewModel @Inject constructor(
     private val shortcuts: ShortcutsRepository,
     private val shortcutPlacement: ShortcutPlacement,
     @ApplicationContext private val context: Context,
+    private val profiles: ProfilesRepository,
     screens: ScreenClassSource,
 ) : ViewModel() {
 
@@ -87,8 +91,13 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** the tabs switch is offered only while a work profile exists, since without one it changes nothing */
-    val hasWorkProfile: StateFlow<Boolean> = apps.apps.filterNotNull()
-        .map { list -> list.any { it.isWorkProfile } }
+    val hasWorkProfile: StateFlow<Boolean> = combine(apps.apps.filterNotNull(), profiles.profiles) { list, states ->
+        states.ofKind(ProfileKind.WORK) != null || list.any { it.isWorkProfile }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** private space always has its own drawer tab, which the drawer preview sketches */
+    val hasPrivateSpace: StateFlow<Boolean> = profiles.profiles
+        .map { states -> states.ofKind(ProfileKind.PRIVATE) != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** apps hidden from the drawer, by the name the drawer would show; null until apps have loaded */
@@ -217,7 +226,8 @@ class SettingsViewModel @Inject constructor(
  * outside the locked hidden apps page
  */
 internal fun pickableAppsOf(installed: List<AppInfo>, overrides: Map<AppKey, AppOverride>, collator: Collator): List<AppInfo> =
-    installed.filterNot { overrides[it.key]?.hidden == true }
+    // private apps stay in their drawer tab, so no gesture or preview may reach them
+    installed.filter { it.canLeaveDrawer }.filterNot { overrides[it.key]?.hidden == true }
         .map { app -> overrides[app.key]?.customLabel?.let { app.copy(label = it) } ?: app }
         .sortedWith { a, b -> collator.compare(a.label, b.label) }
 
@@ -242,6 +252,7 @@ data class HiddenApp(val key: AppKey, val label: String)
  * order. apps hidden and later uninstalled are left out, since there is nothing left to show.
  */
 internal fun hiddenAppsOf(installed: List<AppInfo>, overrides: Map<AppKey, AppOverride>, collator: Collator): List<HiddenApp> =
-    installed.filter { overrides[it.key]?.hidden == true }
+    // a private app can only be hidden inside the space, so it never shows on this page
+    installed.filter { it.canLeaveDrawer && overrides[it.key]?.hidden == true }
         .map { app -> HiddenApp(app.key, overrides[app.key]?.customLabel ?: app.label) }
         .sortedWith { a, b -> collator.compare(a.label, b.label) }

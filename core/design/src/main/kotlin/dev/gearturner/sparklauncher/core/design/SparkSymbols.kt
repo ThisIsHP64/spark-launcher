@@ -67,6 +67,12 @@ object SparkSymbols {
     val InfoFilled: ImageVector
         @Composable get() = ImageVector.vectorResource(R.drawable.symbol_info_filled)
 
+    val Lock: ImageVector
+        @Composable get() = ImageVector.vectorResource(R.drawable.symbol_lock)
+
+    val LockOpen: ImageVector
+        @Composable get() = ImageVector.vectorResource(R.drawable.symbol_lock_open)
+
     val NotificationsActive: ImageVector
         @Composable get() = ImageVector.vectorResource(R.drawable.symbol_notifications_active)
 
