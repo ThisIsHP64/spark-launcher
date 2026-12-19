@@ -1,5 +1,10 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import dev.gearturner.sparklauncher.core.design.SparkSearchFieldHeight
+import dev.gearturner.sparklauncher.core.design.SparkSearchField
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import dev.gearturner.sparklauncher.core.apps.dotKey
 import dev.gearturner.sparklauncher.core.ui.LocalNotificationDots
 
@@ -57,34 +62,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -96,7 +89,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -136,7 +128,6 @@ import dev.gearturner.sparklauncher.core.ui.DrawerController
 import dev.gearturner.sparklauncher.core.ui.LabelStyle
 import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 
-private val SearchBarHeight = 56.dp
 
 /** one inset for the top and sides so the search bar sits evenly inside the sheet */
 private val SearchBarInset = 16.dp
@@ -151,12 +142,13 @@ private val ProfileToggleGap = 8.dp
 private val ProfileToggleIconSize = 18.dp
 
 // concentric with the pill shaped search bar, so the band around it reads as uniform at the corners too
-private val DrawerCornerRadius = SearchBarHeight / 2 + SearchBarInset
+private val DrawerCornerRadius = SparkSearchFieldHeight / 2 + SearchBarInset
 
 @Composable
 fun AppDrawer(
     viewModel: DrawerViewModel,
     drawer: DrawerController,
+    blurBehind: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -281,22 +273,26 @@ fun AppDrawer(
                 .fillMaxSize()
                 .graphicsLayer {
                     translationY = (1f - drawer.value) * size.height
-                    alpha = (drawer.value * 2f).coerceAtMost(1f)
+                    alpha = (drawer.value * LauncherTokens.DrawerOpenFade).coerceAtMost(1f)
                     shape = sheetTopShape(narrow, drawerCornerPx, screenCorners, translationY)
                     clip = true
                 }
                 .nestedScroll(closeOnOverscroll),
         ) {
-            // a surface sets the theme's text color and swallows touches, so home icons below never react
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f), modifier = Modifier.fillMaxSize()) {}
+            // a surface sets the theme's text color and swallows touches, so home icons below never react.
+            // it is a see through tint over the blurred wallpaper, like the notification shade, and
+            // solid when the system is not blurring anything behind it
+            Surface(color = LauncherTokens.drawerSheetColor(blurBehind), modifier = Modifier.fillMaxSize()) {}
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     // a narrow sheet already sits below the status bar, so it needs no clearance of its own
                     .then(if (narrow) Modifier else Modifier.statusBarClearance(drawer, statusBars)),
             ) {
-                SearchField(
+                // pressing enter opens the top result, the fastest way to launch anything by name
+                SparkSearchField(
                     state = searchState,
+                    placeholder = stringResource(R.string.drawer_search_hint),
                     onSubmit = { state.topHit?.let(viewModel::open) },
                     modifier = Modifier
                         .draggable(
@@ -507,40 +503,6 @@ private fun Modifier.statusBarClearance(drawer: DrawerController, statusBars: Wi
         )
         layout(placeable.width, placeable.height + clearance) { placeable.place(0, clearance) }
     }
-
-@Composable
-private fun SearchField(
-    state: TextFieldState,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TextField(
-        state = state,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        placeholder = { Text(stringResource(R.string.drawer_search_hint)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (state.text.isNotEmpty()) {
-                IconButton(onClick = { state.clearText() }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.drawer_clear_search))
-                }
-            }
-        },
-        // pressing enter opens the top result, the fastest way to launch anything by name
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-        onKeyboardAction = { onSubmit() },
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SearchBarHeight),
-    )
-}
 
 @Composable
 private fun DrawerItem(

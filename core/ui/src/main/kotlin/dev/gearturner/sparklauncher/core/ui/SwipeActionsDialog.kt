@@ -1,8 +1,8 @@
 package dev.gearturner.sparklauncher.core.ui
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import dev.gearturner.sparklauncher.core.design.Choice
+import dev.gearturner.sparklauncher.core.design.SparkChoiceDialog
+import dev.gearturner.sparklauncher.core.design.SparkSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -10,9 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride
@@ -111,7 +109,8 @@ fun SwipeActionsDialog(
     val none = stringResource(R.string.ui_swipe_none)
     val backToDirections = { step = Step.Directions }
     when (step) {
-        Step.Directions -> ChoiceDialog(
+        Step.Directions -> SparkChoiceDialog(
+            surface = SparkSurface.Launcher,
             title = stringResource(R.string.ui_swipe_title, appLabel),
             choices = listOf(
                 Choice(SwipeDirection.UP, stringResource(R.string.ui_swipe_up), supporting = up?.label ?: none),
@@ -131,7 +130,8 @@ fun SwipeActionsDialog(
                 is SwipeTarget.App -> Kind.App
                 is SwipeTarget.Shortcut -> null
             }
-            ChoiceDialog(
+            SparkChoiceDialog(
+                surface = SparkSurface.Launcher,
                 title = stringResource(if (direction == SwipeDirection.UP) R.string.ui_swipe_up else R.string.ui_swipe_down),
                 choices = listOf(
                     Choice(Kind.None, none),
@@ -156,7 +156,8 @@ fun SwipeActionsDialog(
                 onDismiss = backToDirections,
             )
         }
-        Step.App -> ChoiceDialog(
+        Step.App -> SparkChoiceDialog(
+            surface = SparkSurface.Launcher,
             title = stringResource(R.string.ui_swipe_pick_app),
             choices = apps.map { app -> Choice(app.key, app.label, leading = { AppChoiceIcon(app.key) }) },
             selected = (current?.target as? SwipeTarget.App)?.key,
@@ -201,7 +202,8 @@ private fun ShortcutStep(
             compareBy<AppShortcut>({ labels[it.key.packageName to it.key.userSerial].orEmpty().lowercase() }, { it.menuLabel.lowercase() }),
         )
     }
-    ChoiceDialog(
+    SparkChoiceDialog(
+        surface = SparkSurface.Launcher,
         title = stringResource(if (pinned) R.string.ui_swipe_pick_pinned_shortcut else R.string.ui_swipe_pick_app_shortcut),
         choices = sorted.map { shortcut ->
             Choice(
@@ -214,20 +216,16 @@ private fun ShortcutStep(
         selected = sorted.firstOrNull { it.key == selected },
         onSelect = onPick,
         onDismiss = onDismiss,
-        footer = {
-            if (loaded != null && sorted.isEmpty()) {
-                val message = when {
+        note = if (loaded != null && sorted.isEmpty()) {
+            stringResource(
+                when {
                     !hasShortcutAccess -> R.string.ui_swipe_needs_default
                     pinned -> R.string.ui_swipe_no_pinned_shortcuts
                     else -> R.string.ui_swipe_no_shortcuts
-                }
-                Text(
-                    text = stringResource(message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+                },
+            )
+        } else {
+            null
         },
     )
 }

@@ -1,23 +1,20 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
+import dev.gearturner.sparklauncher.core.design.steadyShapes
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.ListItemDefaults
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Settings
@@ -38,7 +35,6 @@ import dev.gearturner.sparklauncher.core.ui.rememberIcon
 import dev.gearturner.sparklauncher.feature.search.SearchResults
 
 private val RowIconSize = 40.dp
-private val RowCorner = 24.dp
 
 /** the calculator answer sits above apps because a typed sum is never looking for an app */
 internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
@@ -46,6 +42,8 @@ internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
         val context = LocalContext.current
         val label = stringResource(R.string.search_copy_result)
         ResultRow(
+            index = 0,
+            count = 1,
             title = result,
             subtitle = stringResource(R.string.search_calculator_subtitle, expression),
             highlighted = false,
@@ -62,8 +60,10 @@ internal fun LazyGridScope.calculatorRow(expression: String, result: String) {
 internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit?, viewModel: DrawerViewModel) {
     if (results.shortcuts.isNotEmpty()) {
         header("h_shortcuts", R.string.search_section_shortcuts)
-        itemsIndexed(results.shortcuts, key = { _, hit -> "s_${hit.shortcut.key}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, hit ->
+        itemsIndexed(results.shortcuts, key = { _, hit -> "s_${hit.shortcut.key}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, hit ->
             ResultRow(
+                index = index,
+                count = results.shortcuts.size,
                 title = hit.shortcut.menuLabel,
                 subtitle = hit.appLabel,
                 highlighted = topHit == TopHit.Shortcut(hit),
@@ -78,8 +78,10 @@ internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit
     }
     if (results.contacts.isNotEmpty()) {
         header("h_contacts", R.string.search_section_contacts)
-        itemsIndexed(results.contacts, key = { _, hit -> "c_${hit.lookupUri}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, hit ->
+        itemsIndexed(results.contacts, key = { _, hit -> "c_${hit.lookupUri}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, hit ->
             ResultRow(
+                index = index,
+                count = results.contacts.size,
                 title = hit.name,
                 subtitle = null,
                 highlighted = topHit == TopHit.Contact(hit),
@@ -90,8 +92,10 @@ internal fun LazyGridScope.searchSections(results: SearchResults, topHit: TopHit
     }
     if (results.settings.isNotEmpty()) {
         header("h_settings", R.string.search_section_settings)
-        itemsIndexed(results.settings, key = { _, hit -> "t_${hit.action}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { _, hit ->
+        itemsIndexed(results.settings, key = { _, hit -> "t_${hit.action}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, hit ->
             ResultRow(
+                index = index,
+                count = results.settings.size,
                 title = hit.title,
                 subtitle = null,
                 highlighted = topHit == TopHit.Setting(hit),
@@ -113,49 +117,30 @@ private fun LazyGridScope.header(key: String, title: Int) {
     }
 }
 
+/**
+ * one result in its section's segmented group. the row enter would open is shown selected, with the
+ * filled look material gives a chosen row, and like every spark row it keeps its shape while held.
+ */
 @Composable
 private fun ResultRow(
+    index: Int,
+    count: Int,
     title: String,
     subtitle: String?,
     highlighted: Boolean,
     leading: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
-    // the same tinted plate as the top app, so enter's target looks the same in every section
-    val plate = if (highlighted) {
-        Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(RowCorner))
-    } else {
-        Modifier
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp)
-            .then(plate)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    SegmentedListItem(
+        selected = highlighted,
+        onClick = onClick,
+        shapes = steadyShapes(index, count),
+        // the grid lays rows out with no gap, so each row carries half of the group's gap on either side
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = ListItemDefaults.SegmentedGap / 2),
+        leadingContent = leading,
+        supportingContent = subtitle?.let { text -> { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     ) {
-        leading()
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

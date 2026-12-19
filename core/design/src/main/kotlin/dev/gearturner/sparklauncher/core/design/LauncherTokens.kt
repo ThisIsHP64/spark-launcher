@@ -1,0 +1,72 @@
+package dev.gearturner.sparklauncher.core.design
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.materialkolor.hct.Hct
+
+/**
+ * the values of spark's design language on the launcher's own surfaces: home, folders, the drawer,
+ * and the sheets over them. these follow material 3 expressive unless noted, as the settings
+ * values in [SparkTokens] follow the picks in [DesignChoices].
+ */
+object LauncherTokens {
+    /** how much of the theme's scrim color dims what lies under a folder or sheet; compose's default */
+    const val ScrimAlpha: Float = 0.32f
+
+    /** the opacity of a highlight under something being dragged; material's dragged state layer */
+    const val DraggedStateAlpha: Float = 0.16f
+
+    /** how far an icon grows while a finger rests on it, before its menu opens; pixel launcher */
+    const val IconPressScale: Float = 1.08f
+
+    /** the wallpaper blur behind an open drawer; the notification shade's 89px at density 420 */
+    val DrawerWallpaperBlur: Dp = 34.dp
+
+    /** the blur over home's icons and widgets behind an open drawer, matching the wallpaper's */
+    val DrawerHomeBlur: Dp = 34.dp
+
+    /** how many times faster than the drawer's travel its sheet turns fully opaque */
+    const val DrawerOpenFade: Float = 2f
+
+    /** the drawer tint's tone and opacity in dark mode, a near black neutral, tuned by eye */
+    const val DrawerTintToneDark: Double = 2.0
+    const val DrawerTintAlphaDark: Float = 0.66f
+
+    /** the drawer tint's tone and opacity in light mode, a near white neutral, tuned by eye */
+    const val DrawerTintToneLight: Double = 98.0
+    const val DrawerTintAlphaLight: Float = 0.5f
+
+    /**
+     * the drawer's tint over the blurred wallpaper: one layer of the theme's neutral, pushed to a
+     * near black or near white tone so the wallpaper's own hue carries the color
+     */
+    fun drawerTint(neutral: Color, dark: Boolean): Color =
+        if (dark) {
+            neutral.atTone(DrawerTintToneDark).copy(alpha = DrawerTintAlphaDark)
+        } else {
+            neutral.atTone(DrawerTintToneLight).copy(alpha = DrawerTintAlphaLight)
+        }
+
+    /**
+     * the drawer sheet's color: [drawerTint] over the blur. where the system has cross window blur
+     * off, as in battery saver, a tint would show a sharp wallpaper behind the apps, so the sheet
+     * turns opaque instead.
+     */
+    @Composable
+    fun drawerSheetColor(blurAvailable: Boolean): Color {
+        val scheme = MaterialTheme.colorScheme
+        if (!blurAvailable) return scheme.surfaceContainerLow
+        val neutral = scheme.surfaceContainerHighest
+        val dark = scheme.surface.luminance() < 0.5f
+        return remember(neutral, dark) { drawerTint(neutral, dark) }
+    }
+
+    // keeps the color's hue and chroma, as the system's palettes do across their tones
+    private fun Color.atTone(tone: Double): Color = Color(Hct.fromInt(toArgb()).withTone(tone).toInt())
+}

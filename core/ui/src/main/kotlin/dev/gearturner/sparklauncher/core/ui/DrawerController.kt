@@ -1,5 +1,7 @@
 package dev.gearturner.sparklauncher.core.ui
 
+import androidx.compose.material3.MotionScheme
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -27,6 +29,13 @@ class DrawerController internal constructor(private val scope: CoroutineScope) {
 
     private var progress by mutableFloatStateOf(0f)
     private var settleJob: Job? = null
+
+    /**
+     * how a released drawer settles, set from the theme. the standard scheme's spring barely
+     * overshoots, which matters here because the progress is clamped and an overshoot would read
+     * as the sheet stopping dead before it settles.
+     */
+    internal var settleSpec: AnimationSpec<Float> = spring(dampingRatio = Spring.DampingRatioNoBouncy)
 
     // where the current drag began, so a release is judged by how far the finger moved, not where it ended
     private var dragging = false
@@ -104,7 +113,7 @@ class DrawerController internal constructor(private val scope: CoroutineScope) {
                 initialValue = progress,
                 targetValue = target,
                 initialVelocity = initialVelocity,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f),
+                animationSpec = settleSpec,
             ) { value, _ -> progress = value.coerceIn(0f, 1f) }
         }
     }
@@ -142,5 +151,9 @@ val LocalDrawer = staticCompositionLocalOf<DrawerController?> { null }
 fun rememberDrawerController(): DrawerController {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
-    return remember(scope) { DrawerController(scope) }.also { it.density = density }
+    val settle = MotionScheme.standard().defaultSpatialSpec<Float>()
+    return remember(scope) { DrawerController(scope) }.also {
+        it.density = density
+        it.settleSpec = settle
+    }
 }

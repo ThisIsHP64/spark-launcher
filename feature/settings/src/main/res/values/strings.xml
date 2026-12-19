@@ -3,7 +3,6 @@
     <string name="settings_app_label">Spark Settings</string>
     <string name="settings_title">Spark Settings</string>
     <string name="settings_back">Back</string>
-    <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_colors">Colors</string>
     <string name="settings_section_icon_colors">Icon colors</string>
     <string name="settings_section_icons">Icons</string>
@@ -77,7 +76,6 @@
     <string name="settings_hidden_apps_show">Show</string>
     <string name="settings_hidden_apps_show_named">Show %1$s in the drawer</string>
     <string name="settings_hidden_apps_show_named_home_only">Show %1$s on the home screen</string>
-    <string name="settings_home_mode">Layout</string>
     <string name="settings_home_mode_drawer">App drawer</string>
     <string name="settings_home_mode_home_only">All apps on home</string>
     <string name="settings_home_mode_drawer_summary">Home holds apps you add. Swipe up for the app drawer.</string>

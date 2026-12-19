@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AspectRatio
@@ -33,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -264,7 +262,7 @@ internal fun ResizeFrame(
             modifier = Modifier
                 .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                 .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
-                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                 .semantics {
                     contentDescription = frameLabel
                     customActions = resizeActions
@@ -328,7 +326,8 @@ private fun ResizeHandle(center: Offset, onDrag: (Offset) -> Unit, onRelease: ()
             modifier = Modifier
                 .size(16.dp)
                 .background(MaterialTheme.colorScheme.primary, CircleShape)
-                .border(2.dp, Color.White, CircleShape),
+                // the fill's paired color keeps the handle readable over the widget in both themes
+                .border(2.dp, MaterialTheme.colorScheme.onPrimary, CircleShape),
         )
     }
 }

@@ -1,8 +1,6 @@
 package dev.gearturner.sparklauncher
 
 import android.app.Activity
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -12,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -56,7 +53,10 @@ fun LauncherRoot(homePresses: Flow<Unit>, onOpenSettings: () -> Unit) {
     val drawerViewModel: DrawerViewModel = hiltViewModel()
 
     SystemBarAppearance(drawer)
-    WallpaperBlurEffect(drawer)
+    val blurEnabled = rememberCrossWindowBlurEnabled()
+    // the drawer and the widget picker share one material, so either one blurs what is behind it
+    val sheetAmount = { maxOf(drawer.value, widgetPicker.progress.value) }
+    WallpaperBlurEffect(sheetAmount, blurEnabled)
     // leaving for an app resets home quietly so returning never replays the drawer closing
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         drawer.snapClosed()
@@ -74,23 +74,18 @@ fun LauncherRoot(homePresses: Flow<Unit>, onOpenSettings: () -> Unit) {
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             drawer.travelPx = with(LocalDensity.current) { maxHeight.toPx() }
-            // a light scrim follows the drawer so the wallpaper dims as it slides in
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.25f * drawer.value)),
-            )
             HomeScreen(
                 viewModel = homeViewModel,
                 drawer = drawer,
                 homePresses = homePresses,
                 onOpenSettings = onOpenSettings,
-                modifier = Modifier.blurBehindDrawer(drawer),
+                modifier = Modifier.blurBehindSheets(sheetAmount),
             )
-            AppDrawer(viewModel = drawerViewModel, drawer = drawer)
+            AppDrawer(viewModel = drawerViewModel, drawer = drawer, blurBehind = blurEnabled)
             WidgetPicker(
                 viewModel = widgetPickerViewModel,
                 controller = widgetPicker,
+                blurBehind = blurEnabled,
                 onAdd = { provider, span ->
                     widgetPicker.close()
                     homeViewModel.addWidget(provider.key, span, binder)

@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
@@ -38,7 +37,7 @@ import kotlin.math.min
 @Composable
 fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: Dp) {
     val scale = min(box / fullWidth, box / fullHeight).coerceAtMost(1f)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     Box(
         modifier = Modifier
             .size(fullWidth * scale, fullHeight * scale)

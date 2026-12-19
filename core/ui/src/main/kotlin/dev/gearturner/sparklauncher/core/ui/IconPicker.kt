@@ -1,12 +1,15 @@
 package dev.gearturner.sparklauncher.core.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import dev.gearturner.sparklauncher.core.design.SparkSearchField
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import dev.gearturner.sparklauncher.core.design.steadyShapes
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.OutlinedButton
+import dev.gearturner.sparklauncher.core.design.SparkTokens
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -23,26 +26,21 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,14 +85,20 @@ fun IconPickerDialog(
     var pack by remember { mutableStateOf<IconPackInfo?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
+            // the shape and colors every spark dialog shares: 28dp corners and the settings page color
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = SparkTokens.PageColor,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .heightIn(max = 640.dp),
         ) {
-            Column(modifier = Modifier.padding(vertical = 16.dp)) {
-                Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.padding(top = 24.dp, bottom = 16.dp)) {
+                // the title sits where an alert dialog puts its own; the back button takes the
+                // title's start inset when a pack is open, so the arrow lines up with the content
+                Row(
+                    modifier = Modifier.padding(start = if (pack != null) 12.dp else DialogInset, end = DialogInset, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (pack != null) {
                         IconButton(onClick = { pack = null }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_icon_picker_back))
@@ -102,8 +106,10 @@ fun IconPickerDialog(
                     }
                     Text(
                         pack?.label ?: stringResource(R.string.ui_icon_picker_title, appLabel),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = if (pack != null) 4.dp else 0.dp),
                     )
                 }
                 val chosen = pack
@@ -113,10 +119,13 @@ fun IconPickerDialog(
                     PackIcons(chosen, appLabel, loadNames) { name -> onPick(CustomIcon(chosen.packageName, name)) }
                 }
                 // reset stays in the same spot on every step, so it is always easy to find
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                // dialog actions are text buttons along the trailing edge, as in an alert dialog
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = DialogInset, end = DialogInset, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
                     if (hasCustomIcon) {
-                        OutlinedButton(onClick = onReset) { Text(stringResource(R.string.ui_icon_picker_reset)) }
-                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onReset) { Text(stringResource(R.string.ui_icon_picker_reset)) }
                     }
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
                 }
@@ -144,8 +153,10 @@ private fun PackList(
             else -> itemsIndexed(packs, key = { _, pack -> pack.packageName }) { index, pack ->
                 SegmentedListItem(
                     onClick = { onChoose(pack) },
-                    shapes = ListItemDefaults.segmentedShapes(index, packs.size),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = ListItemDefaults.SegmentedGap / 2),
+                    shapes = steadyShapes(index, packs.size),
+                    colors = ListItemDefaults.segmentedColors(containerColor = SparkTokens.RowColor),
+                    // the list lays rows out with no gap, so each row carries half of the group's gap on either side
+                    modifier = Modifier.padding(horizontal = DialogInset, vertical = ListItemDefaults.SegmentedGap / 2),
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 ) {
                     Text(pack.label)
@@ -161,15 +172,10 @@ private fun PackIcons(pack: IconPackInfo, appLabel: String, loadNames: suspend (
     val search = rememberTextFieldState()
     var query by remember { mutableStateOf("") }
     LaunchedEffect(search) { snapshotFlow { search.text.toString() }.collect { query = it } }
-    OutlinedTextField(
+    SparkSearchField(
         state = search,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        placeholder = { Text(stringResource(R.string.ui_icon_picker_search)) },
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        placeholder = stringResource(R.string.ui_icon_picker_search),
+        modifier = Modifier.padding(start = DialogInset, end = DialogInset, bottom = 8.dp),
     )
     if (names == null) {
         Loading()
@@ -181,7 +187,7 @@ private fun PackIcons(pack: IconPackInfo, appLabel: String, loadNames: suspend (
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 420.dp)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 16.dp),
     ) {
         items(shown, key = { it }) { name ->
             val icon = rememberPackIcon(pack.packageName, name, 48.dp)
@@ -212,7 +218,12 @@ internal fun rankIconNames(names: List<String>, appLabel: String, query: String)
     return matching + rest
 }
 
+// the expressive indicator for a short wait of unknown length, such as reading an icon pack
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Loading() {
-    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
 }
+
+// an alert dialog's own side padding, so this dialog's content lines up like the others
+private val DialogInset = 24.dp

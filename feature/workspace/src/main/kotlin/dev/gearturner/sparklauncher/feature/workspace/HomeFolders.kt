@@ -1,5 +1,8 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import kotlinx.coroutines.coroutineScope
+import androidx.compose.animation.core.AnimationSpec
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.floor
@@ -14,7 +17,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.animation.core.Spring
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
@@ -59,7 +61,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -167,6 +168,8 @@ internal fun FolderOverlay(
         acceptsIncoming(session.payload)
 
     val progress = remember(folder.itemId) { Animatable(0f) }
+    // opacity runs on its own effects spring: the spatial one may overshoot, and a fade must not
+    val fade = remember(folder.itemId) { Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
     val motion = MaterialTheme.motionScheme
     val defaultName = stringResource(R.string.workspace_folder_default_name)
@@ -179,12 +182,18 @@ internal fun FolderOverlay(
         if (typed != folder.name) viewModel.rename(folder.itemId, typed)
     }
 
-    LaunchedEffect(folder.itemId) { progress.animateTo(1f, motion.defaultSpatialSpec()) }
+    LaunchedEffect(folder.itemId) {
+        launch { fade.animateTo(1f, motion.defaultEffectsSpec()) }
+        progress.animateTo(1f, motion.defaultSpatialSpec())
+    }
     LaunchedEffect(closing) {
         if (!closing) return@LaunchedEffect
         focusManager.clearFocus()
         saveName()
-        progress.animateTo(0f, motion.fastSpatialSpec())
+        coroutineScope {
+            launch { fade.animateTo(0f, motion.fastEffectsSpec()) }
+            launch { progress.animateTo(0f, motion.fastSpatialSpec()) }
+        }
         onClose()
     }
     LaunchedEffect(request.editName) {
@@ -202,7 +211,8 @@ internal fun FolderOverlay(
     val rows = folderRows(count)
     val pages = folderPageCount(count)
     val scope = rememberCoroutineScope()
-    val paging = remember { FolderPaging(scope) }
+    val pageSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val paging = remember { FolderPaging(scope, pageSpec) }
     paging.pageCount = pages
     paging.clamp()
     FolderEdgeFlip(controller, drag, paging)
@@ -228,8 +238,8 @@ internal fun FolderOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = if (draggingOut) 0f else progress.value }
-                .background(Color.Black.copy(alpha = SCRIM_ALPHA))
+                .graphicsLayer { alpha = if (draggingOut) 0f else fade.value }
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = LauncherTokens.ScrimAlpha))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     if (!closing) closing = true
                 },
@@ -256,7 +266,7 @@ internal fun FolderOverlay(
                     val start = placement.startScale()
                     scaleX = lerp(start, 1f, p)
                     scaleY = lerp(start, 1f, p)
-                    alpha = if (draggingOut) 0f else p.coerceIn(0f, 1f)
+                    alpha = if (draggingOut) 0f else fade.value
                     transformOrigin = placement.pivot()
                 }
                 .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.extraLarge)
@@ -337,6 +347,8 @@ private fun FolderGrid(
     onGridBounds: (Rect) -> Unit,
 ) {
     val density = LocalDensity.current
+    // apps sliding aside are small, quick moves
+    val slideSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
     val shownRank = if (incomingRank != null) {
         folder.children.withIndex().associate { (index, child) -> child.itemId to rankWithGap(index, incomingRank) }
     } else {
@@ -368,7 +380,7 @@ private fun FolderGrid(
                         (cellHeight * slot.row).roundToPx(),
                     )
                 }
-                val offset by animateIntOffsetAsState(target, spring(stiffness = SLIDE_STIFFNESS), label = "folder_slot")
+                val offset by animateIntOffsetAsState(target, slideSpec, label = "folder_slot")
                 HomeItem(
                     cell = child,
                     registryPage = null,
@@ -390,7 +402,7 @@ private fun FolderGrid(
  * springs it to the nearest page, or the next one when flung.
  */
 @Stable
-private class FolderPaging(private val scope: CoroutineScope) {
+private class FolderPaging(private val scope: CoroutineScope, private val settleSpec: AnimationSpec<Float>) {
     var offset by mutableFloatStateOf(0f)
         private set
     var pageWidth: Float = 1f
@@ -421,7 +433,7 @@ private class FolderPaging(private val scope: CoroutineScope) {
         val target = page.coerceIn(0, pageCount - 1) * pageWidth
         settleJob?.cancel()
         settleJob = scope.launch {
-            animate(offset, target, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { value, _ -> offset = value }
+            animate(offset, target, animationSpec = settleSpec) { value, _ -> offset = value }
         }
     }
 
@@ -535,9 +547,7 @@ private class PanelPlacement {
     }
 }
 
-private const val SCRIM_ALPHA = 0.25f
 private const val OPEN_FALLBACK_SCALE = 0.8f
-private const val SLIDE_STIFFNESS = 600f
 private const val FOCUS_DELAY_MS = 150L
 private const val FOLDER_EDGE_DWELL_MS = 550L
 private const val FLING_VELOCITY = 600f

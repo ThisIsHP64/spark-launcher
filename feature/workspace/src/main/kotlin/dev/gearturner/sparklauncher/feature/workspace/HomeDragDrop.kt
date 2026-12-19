@@ -1,5 +1,8 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -36,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
@@ -63,6 +65,20 @@ internal sealed interface DropZone {
     data object Remove : DropZone
     data object Uninstall : DropZone
     data object None : DropZone
+}
+
+/** what a release feels like under the finger: accepted, or handed back */
+internal enum class DropFeedback { Confirm, Reject }
+
+/**
+ * whether a drop took. a spot on the grid always takes the item; remove takes only something already
+ * placed and uninstall only an app; anywhere else sends the item back where it came from.
+ */
+internal fun dropFeedback(zone: DropZone, placed: Boolean, widget: Boolean): DropFeedback = when (zone) {
+    is DropZone.Cell -> DropFeedback.Confirm
+    DropZone.Remove -> if (placed) DropFeedback.Confirm else DropFeedback.Reject
+    DropZone.Uninstall -> if (widget) DropFeedback.Reject else DropFeedback.Confirm
+    DropZone.None -> DropFeedback.Reject
 }
 
 /**
@@ -220,10 +236,16 @@ internal fun DropBar(
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
+    // the fade runs on an effects spring and the slide, being movement, on a spatial one
     val appear = remember { Animatable(0f) }
+    val slide = remember { Animatable(0f) }
     val latestOnGone by rememberUpdatedState(onGone)
     LaunchedEffect(visible) {
-        appear.animateTo(if (visible) 1f else 0f, motion.fastEffectsSpec())
+        val target = if (visible) 1f else 0f
+        coroutineScope {
+            launch { appear.animateTo(target, motion.fastEffectsSpec()) }
+            launch { slide.animateTo(target, motion.fastSpatialSpec()) }
+        }
         if (!visible) latestOnGone()
     }
     val density = LocalDensity.current
@@ -239,7 +261,7 @@ internal fun DropBar(
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = appear.value.coerceIn(0f, 1f)
-                translationY = -slidePx * (1f - appear.value)
+                translationY = -slidePx * (1f - slide.value)
             }
             .statusBarsPadding()
             .padding(horizontal = BAR_SIDE_PADDING, vertical = 8.dp),
@@ -333,7 +355,7 @@ private val BAR_SLIDE = 24.dp
 private const val ACTIVE_TILE_SCALE = 1.04f
 private const val ACTIVE_ICON_PLATE_ALPHA = 0.16f
 
-/** an outline on the cell the dragged icon would land in */
+/** a tint on the cell the dragged icon would land in, in the theme's accent so it shows on any wallpaper */
 @Composable
 internal fun DropHighlight(zone: DropZone, rootOrigin: Offset) {
     val cell = zone as? DropZone.Cell ?: return
@@ -345,7 +367,7 @@ internal fun DropHighlight(zone: DropZone, rootOrigin: Offset) {
                 .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                 .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
                 .padding(4.dp)
-                .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp)),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = LauncherTokens.DraggedStateAlpha), MaterialTheme.shapes.large),
         )
     }
 }

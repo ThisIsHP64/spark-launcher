@@ -1,5 +1,28 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.material3.ListItemShapes
+import dev.gearturner.sparklauncher.core.design.Choice
+import dev.gearturner.sparklauncher.core.design.SparkTokens
+import dev.gearturner.sparklauncher.core.design.SparkGroup
+import dev.gearturner.sparklauncher.core.design.panel
+import dev.gearturner.sparklauncher.core.design.SparkGroupScope
+import dev.gearturner.sparklauncher.core.design.link
+import dev.gearturner.sparklauncher.core.design.info
+import dev.gearturner.sparklauncher.core.design.toggle
+import dev.gearturner.sparklauncher.core.design.choices
+import dev.gearturner.sparklauncher.core.design.RowModifier
+import dev.gearturner.sparklauncher.core.design.RowAlignment
+import dev.gearturner.sparklauncher.core.design.groupRowColors
+import dev.gearturner.sparklauncher.core.design.SparkChoiceDialog
+import dev.gearturner.sparklauncher.core.design.SparkSectionHeader
+import dev.gearturner.sparklauncher.core.design.SparkFooter
+import dev.gearturner.sparklauncher.core.design.SparkEmptyNote
+import dev.gearturner.sparklauncher.core.design.SectionHue
+import dev.gearturner.sparklauncher.core.design.SparkSectionIcon
+import dev.gearturner.sparklauncher.core.design.SparkTopBar
+import androidx.compose.material3.SegmentedListItem
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -10,39 +33,34 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.filled.Add
+import androidx.annotation.StringRes
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Gesture
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.pluralStringResource
@@ -50,7 +68,6 @@ import dev.gearturner.sparklauncher.core.model.AppKey
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import dev.gearturner.sparklauncher.core.model.GridLimits
@@ -58,7 +75,6 @@ import dev.gearturner.sparklauncher.core.model.HomeMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,22 +91,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -118,8 +134,6 @@ import dev.gearturner.sparklauncher.core.model.ThemeMode
 import dev.gearturner.sparklauncher.core.ui.BaseIconSize
 import dev.gearturner.sparklauncher.core.ui.LocalIconStyle
 import dev.gearturner.sparklauncher.core.ui.rememberAppIcon
-import dev.gearturner.sparklauncher.core.ui.Choice
-import dev.gearturner.sparklauncher.core.ui.ChoiceDialog
 import dev.gearturner.sparklauncher.core.ui.rememberIconShape
 import kotlin.math.roundToInt
 
@@ -148,10 +162,12 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
     val pinnedShortcuts by viewModel.pinnedShortcuts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
+    // one host for every page, so a message survives the page sliding away under it
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val notify: (String) -> Unit = { message -> scope.launch { snackbars.showSnackbar(message) } }
     LaunchedEffect(viewModel, resources) {
-        viewModel.unpinFailed.collect {
-            Toast.makeText(context, resources.getString(R.string.settings_pinned_unpin_failed), Toast.LENGTH_LONG).show()
-        }
+        viewModel.unpinFailed.collect { snackbars.showSnackbar(resources.getString(R.string.settings_pinned_unpin_failed)) }
     }
     val lock = remember(context) { HiddenAppsLock(context) }
     DisposableEffect(lock) { onDispose(lock::cancel) }
@@ -166,10 +182,8 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
                     viewModel.unlockHidden()
                     page = SettingsPage.HIDDEN_APPS
                 }
-                LockResult.Unavailable ->
-                    Toast.makeText(context, resources.getString(R.string.settings_hidden_apps_lock_unavailable), Toast.LENGTH_LONG).show()
-                LockResult.Failed ->
-                    Toast.makeText(context, resources.getString(R.string.settings_hidden_apps_lock_failed), Toast.LENGTH_LONG).show()
+                LockResult.Unavailable -> notify(resources.getString(R.string.settings_hidden_apps_lock_unavailable))
+                LockResult.Failed -> notify(resources.getString(R.string.settings_hidden_apps_lock_failed))
                 LockResult.Cancelled -> Unit
             }
         }
@@ -191,7 +205,7 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
     AnimatedContent(
         // the fading pages are partly see through, so the themed background sits under them
         // instead of the white window behind the activity
-        modifier = Modifier.background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.background(SparkTokens.PageColor),
         targetState = page,
         transitionSpec = {
             // deeper pages enter from the end and shallower ones from the start
@@ -210,24 +224,24 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
         val shownParent = shown.parent(license)
         val licenseParagraphs = if (shown == SettingsPage.LICENSE) rememberLicenseParagraphs(license) else emptyList()
         Scaffold(
+            // a step below the rows, so the groups stand off the page
+            containerColor = SparkTokens.PageColor,
             // with no bar to measure, the collapse limit is never set and the behavior would swallow
             // every upward scroll trying to collapse it, freezing the list wherever it overflows
             modifier = if (shown != SettingsPage.MAIN) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
             // the main page opens on spark's centered branding in the list itself, so it has no bar
             topBar = {
-                if (shown != SettingsPage.MAIN) LargeFlexibleTopAppBar(
-                    title = { Text(title(shown, license)) },
+                if (shown != SettingsPage.MAIN) {
                     // the main page leaves with the system back gesture; only sub-pages show a way up
-                    navigationIcon = {
-                        shownParent?.let { up ->
-                            IconButton(onClick = { page = up }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.settings_back))
-                            }
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
-                )
+                    SparkTopBar(
+                        title = title(shown, license),
+                        backDescription = stringResource(R.string.settings_back),
+                        onBack = shownParent?.let { up -> { page = up } },
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             },
+            snackbarHost = { SnackbarHost(snackbars) },
         ) { padding ->
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 // rows stretched across a tablet are hard to read, so wide screens center them at a capped
@@ -255,7 +269,7 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
                         SettingsPage.PINNED_SHORTCUTS -> pinnedShortcutsPage(pinnedShortcuts, viewModel.hasShortcutAccess, viewModel::deleteShortcut)
                         SettingsPage.GESTURES -> gesturesPage(settings, viewModel)
                         SettingsPage.SEARCH -> searchPage(settings, viewModel)
-                        SettingsPage.ABOUT -> aboutPage(onOpenLicense = openLicense, onOpenLibraries = { page = SettingsPage.LIBRARIES })
+                        SettingsPage.ABOUT -> aboutPage(onOpenLicense = openLicense, onOpenLibraries = { page = SettingsPage.LIBRARIES }, notify = notify)
                         SettingsPage.LIBRARIES -> librariesPage(openLicense)
                         SettingsPage.LICENSE -> licenseTextPage(licenseParagraphs)
                     }
@@ -305,119 +319,143 @@ private fun title(page: SettingsPage, license: LicenseKind): String = when (page
 private fun LazyListScope.mainPage(open: (SettingsPage) -> Unit) {
     item { BrandHeader(showDetails = false) }
     item {
-        SettingsCard {
-            PageEntry(Icons.Outlined.Palette, stringResource(R.string.settings_page_look), stringResource(R.string.settings_page_look_summary)) {
+        SparkGroup {
+            // filled glyphs on circles, as pixel settings leads its top level; the hue is used only
+            // when the language gives each section its own
+            section(R.string.settings_page_look, R.string.settings_page_look_summary, Icons.Filled.Palette, SectionHue.Orange) {
                 open(SettingsPage.LOOK)
             }
-            PageEntry(Icons.Outlined.GridView, stringResource(R.string.settings_page_home), stringResource(R.string.settings_page_home_summary)) {
+            section(R.string.settings_page_home, R.string.settings_page_home_summary, Icons.Filled.GridView, SectionHue.Blue) {
                 open(SettingsPage.HOME)
             }
-            PageEntry(Icons.Outlined.Apps, stringResource(R.string.settings_page_drawer), stringResource(R.string.settings_page_drawer_summary)) {
+            section(R.string.settings_page_drawer, R.string.settings_page_drawer_summary, Icons.Filled.Apps, SectionHue.Blue) {
                 open(SettingsPage.DRAWER)
             }
-            PageEntry(Icons.Outlined.Gesture, stringResource(R.string.settings_page_gestures), stringResource(R.string.settings_page_gestures_summary)) {
+            section(R.string.settings_page_gestures, R.string.settings_page_gestures_summary, Icons.Filled.Gesture, SectionHue.Pink) {
                 open(SettingsPage.GESTURES)
             }
-            PageEntry(Icons.Outlined.Search, stringResource(R.string.settings_page_search), stringResource(R.string.settings_page_search_summary)) {
+            section(R.string.settings_page_search, R.string.settings_page_search_summary, Icons.Filled.Search, SectionHue.Cyan) {
                 open(SettingsPage.SEARCH)
             }
-            PageEntry(Icons.Outlined.Info, stringResource(R.string.settings_page_about), stringResource(R.string.settings_page_about_summary)) {
+            section(R.string.settings_page_about, R.string.settings_page_about_summary, Icons.Filled.Info, SectionHue.Cyan) {
                 open(SettingsPage.ABOUT)
             }
         }
     }
 }
 
+/** a top level row that opens one section page */
+@Composable
+private fun SparkGroupScope.section(
+    @StringRes title: Int,
+    @StringRes summary: Int,
+    icon: ImageVector,
+    hue: SectionHue,
+    onClick: () -> Unit,
+) = link(stringResource(title), stringResource(summary), key = title, leading = { SparkSectionIcon(icon, hue) }, onClick = onClick)
+
 private fun LazyListScope.lookPage(settings: LauncherSettings, viewModel: SettingsViewModel) {
-    item { SectionHeader(stringResource(R.string.settings_section_appearance)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_theme)) }
     item {
-        SettingsCard {
-            ThemeModeRow(settings.themeMode) { mode -> viewModel.update { it.copy(themeMode = mode) } }
+        SparkGroup {
+            choices(
+                options = listOf(
+                    Choice(ThemeMode.SYSTEM, stringResource(R.string.settings_theme_system)),
+                    Choice(ThemeMode.LIGHT, stringResource(R.string.settings_theme_light)),
+                    Choice(ThemeMode.DARK, stringResource(R.string.settings_theme_dark)),
+                ),
+                selected = settings.themeMode,
+            ) { mode -> viewModel.update { it.copy(themeMode = mode) } }
         }
     }
 
-    item { SectionHeader(stringResource(R.string.settings_section_colors)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_section_colors)) }
+    // the preview leads the colors so every control below visibly changes it
+    item { SparkGroup { panel { PalettePreview() } } }
+
+    item { SparkSectionHeader(stringResource(R.string.settings_color_source)) }
     item {
-        SettingsCard {
-            // the preview leads the card so every control below visibly changes it
-            PalettePreview()
-            CardDivider()
-            ColorSourceRow(settings.colorSource) { source -> viewModel.update { it.copy(colorSource = source) } }
-            // the accent picker slides in under the source toggle that controls it
-            AnimatedVisibility(visible = settings.colorSource == ColorSource.CUSTOM) {
-                Column {
-                    SeedColorPicker(
-                        selected = settings.seedColor,
-                        onSelect = { color -> viewModel.update { it.copy(seedColor = color) } },
-                        onPreview = viewModel::previewSeed,
-                        onCommit = viewModel::commitSeed,
-                    )
-                }
-            }
-            CardDivider()
-            PaletteStyleRow(settings.paletteStyle) { style -> viewModel.update { it.copy(paletteStyle = style) } }
-            Spacer(modifier = Modifier.height(8.dp))
+        SparkGroup {
+            choices(
+                options = listOf(
+                    Choice(ColorSource.WALLPAPER, stringResource(R.string.settings_color_wallpaper)),
+                    Choice(ColorSource.CUSTOM, stringResource(R.string.settings_color_custom)),
+                ),
+                selected = settings.colorSource,
+            ) { source -> viewModel.update { it.copy(colorSource = source) } }
         }
     }
-
-    item { SectionHeader(stringResource(R.string.settings_section_icons)) }
+    // one list item that is always present and animates its own content, so the rows below slide
+    // instead of the list renumbering its items as the picker comes and goes
     item {
-        SettingsCard {
-            IconPreviewRow(viewModel)
-            CardDivider()
-            IconShapeRow(settings.iconShape) { shape -> viewModel.update { it.copy(iconShape = shape) } }
-            AnimatedVisibility(visible = settings.iconShape == IconShape.ROUNDED) {
-                Column {
-                    CornerSlider(settings.iconCornerRadiusPercent) { percent ->
-                        viewModel.update { it.copy(iconCornerRadiusPercent = percent) }
+        AnimatedVisibility(visible = settings.colorSource == ColorSource.CUSTOM) {
+            Column {
+                SparkSectionHeader(stringResource(R.string.settings_custom_color))
+                SparkGroup {
+                    panel {
+                        SeedColorPicker(
+                            selected = settings.seedColor,
+                            onSelect = { color -> viewModel.update { it.copy(seedColor = color) } },
+                            onPreview = viewModel::previewSeed,
+                            onCommit = viewModel::commitSeed,
+                        )
                     }
                 }
             }
         }
     }
-    item { Spacer(modifier = Modifier.height(12.dp)) }
-    item { SettingsCard { IconPackRow(settings.iconPack, viewModel) } }
 
-    item { SectionHeader(stringResource(R.string.settings_section_icon_colors)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_palette_style)) }
     item {
-        SettingsCard {
-            SwitchRow(
+        SparkGroup {
+            choices(
+                options = listOf(
+                    Choice(PaletteStyleOption.TONAL_SPOT, stringResource(R.string.settings_style_tonal_spot)),
+                    Choice(PaletteStyleOption.VIBRANT, stringResource(R.string.settings_style_vibrant)),
+                    Choice(PaletteStyleOption.EXPRESSIVE, stringResource(R.string.settings_style_expressive)),
+                    Choice(PaletteStyleOption.FIDELITY, stringResource(R.string.settings_style_fidelity)),
+                    Choice(PaletteStyleOption.MONOCHROME, stringResource(R.string.settings_style_monochrome)),
+                ),
+                selected = settings.paletteStyle,
+            ) { style -> viewModel.update { it.copy(paletteStyle = style) } }
+        }
+    }
+
+    item { SparkSectionHeader(stringResource(R.string.settings_section_icons)) }
+    item {
+        SparkGroup {
+            panel { IconPreviewRow(viewModel) }
+            panel {
+                IconShapeRow(settings.iconShape) { shape -> viewModel.update { it.copy(iconShape = shape) } }
+                AnimatedVisibility(visible = settings.iconShape == IconShape.ROUNDED) {
+                    Column {
+                        CornerSlider(settings.iconCornerRadiusPercent) { percent ->
+                            viewModel.update { it.copy(iconCornerRadiusPercent = percent) }
+                        }
+                    }
+                }
+            }
+            iconPackLink(settings.iconPack, viewModel)
+        }
+    }
+
+    item { SparkSectionHeader(stringResource(R.string.settings_section_icon_colors)) }
+    item {
+        SparkGroup {
+            toggle(
                 title = stringResource(R.string.settings_themed_icons),
                 summary = stringResource(R.string.settings_themed_icons_summary),
                 checked = settings.themedIcons,
             ) { on -> viewModel.update { it.copy(themedIcons = on) } }
-            // indented because it only applies while themed icons are on
-            SwitchRow(
+            // directly under themed icons and disabled without them, since it only applies to them
+            toggle(
                 title = stringResource(R.string.settings_themed_fallback),
                 summary = stringResource(R.string.settings_themed_fallback_summary),
                 checked = settings.themedIconFallback,
                 enabled = settings.themedIcons,
-                indent = 16.dp,
             ) { on -> viewModel.update { it.copy(themedIconFallback = on) } }
         }
     }
-}
-
-/** groups related controls on a rounded surface, inset from the screen edge */
-@Composable
-internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(vertical = 8.dp),
-        content = content,
-    )
-}
-
-@Composable
-internal fun CardDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
 }
 
 private fun LazyListScope.homePage(
@@ -426,38 +464,41 @@ private fun LazyListScope.homePage(
     pinnedCount: Int?,
     onOpenPinned: () -> Unit,
 ) {
-    item { SectionHeader(stringResource(R.string.settings_section_layout)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_section_layout)) }
     item {
-        SettingsCard {
-            HomeModeRow(settings.homeMode) { mode -> viewModel.update { it.copy(homeMode = mode) } }
-            Spacer(modifier = Modifier.height(8.dp))
+        SparkGroup {
+            // each layout explains itself in its own row, so the choice is made knowing what it does
+            choices(
+                options = listOf(
+                    Choice(HomeMode.DRAWER, stringResource(R.string.settings_home_mode_drawer), stringResource(R.string.settings_home_mode_drawer_summary)),
+                    Choice(
+                        HomeMode.HOME_ONLY,
+                        stringResource(R.string.settings_home_mode_home_only),
+                        stringResource(R.string.settings_home_mode_home_only_summary),
+                    ),
+                ),
+                selected = settings.homeMode,
+            ) { mode -> viewModel.update { it.copy(homeMode = mode) } }
         }
     }
 
-    item { SectionHeader(stringResource(R.string.settings_section_grid)) }
-    item { HomeGridCard(settings, viewModel) }
+    item { SparkSectionHeader(stringResource(R.string.settings_section_grid)) }
+    item { HomeGridGroup(settings, viewModel) }
 
-    item { SectionHeader(stringResource(R.string.settings_section_labels)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_section_labels)) }
     item {
-        SettingsCard {
-            SwitchRow(
+        SparkGroup {
+            toggle(
                 title = stringResource(R.string.settings_home_labels),
                 summary = stringResource(R.string.settings_home_labels_summary),
                 checked = settings.showHomeLabels,
             ) { on -> viewModel.update { it.copy(showHomeLabels = on) } }
-            SegmentedSetting(
-                label = stringResource(R.string.settings_label_lines),
-                options = listOf(1 to stringResource(R.string.settings_label_lines_one), 2 to stringResource(R.string.settings_label_lines_two)),
-                selected = settings.labelLines,
-            ) { lines -> viewModel.update { it.copy(labelLines = lines) } }
-            CardDivider()
-            SwitchRow(
+            toggle(
                 title = stringResource(R.string.settings_dots),
                 summary = stringResource(R.string.settings_dots_summary),
                 checked = settings.notificationDots,
             ) { on -> viewModel.update { it.copy(notificationDots = on) } }
-            CardDivider()
-            SwitchRow(
+            toggle(
                 title = stringResource(R.string.settings_page_indicator),
                 summary = stringResource(R.string.settings_page_indicator_summary),
                 checked = settings.showPageIndicator,
@@ -466,45 +507,67 @@ private fun LazyListScope.homePage(
     }
     item { NotificationAccessCard(settings, viewModel) }
 
-    item { SectionHeader(stringResource(R.string.settings_pinned_shortcuts)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_label_lines)) }
     item {
-        SettingsCard {
+        SparkGroup {
+            choices(
+                options = listOf(
+                    Choice(1, stringResource(R.string.settings_label_lines_one)),
+                    Choice(2, stringResource(R.string.settings_label_lines_two)),
+                ),
+                selected = settings.labelLines,
+            ) { lines -> viewModel.update { it.copy(labelLines = lines) } }
+        }
+    }
+
+    item { SparkSectionHeader(stringResource(R.string.settings_pinned_shortcuts)) }
+    item {
+        SparkGroup {
             val summary = when (pinnedCount) {
-                null -> ""
+                null -> null
                 0 -> stringResource(R.string.settings_pinned_none)
                 else -> pluralStringResource(R.plurals.settings_pinned_count, pinnedCount, pinnedCount)
             }
-            PageEntry(Icons.Outlined.PushPin, stringResource(R.string.settings_pinned_shortcuts), summary, onOpenPinned)
+            link(stringResource(R.string.settings_pinned_shortcuts), summary, Icons.Outlined.PushPin, onClick = onOpenPinned)
         }
     }
 }
 
 /** the grid controls under the preview they change, so a drag or a tap is seen as it happens */
 @Composable
-private fun HomeGridCard(settings: LauncherSettings, viewModel: SettingsViewModel) {
+private fun HomeGridGroup(settings: LauncherSettings, viewModel: SettingsViewModel) {
     var liveScale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
     val screenClass by viewModel.screenClass.collectAsStateWithLifecycle()
     val grid = settings.grid(screenClass)
-    SettingsCard {
-        GridPreview(grid, settings.showHomeLabels, liveScale)
-        ScreenClassNote(screenClass)
-        Stepper(stringResource(R.string.settings_columns), grid.homeColumns, GridLimits.HOME_COLUMNS) { value ->
-            viewModel.updateGrid(screenClass) { it.copy(homeColumns = value) }
+    SparkGroup {
+        panel {
+            GridPreview(grid, settings.showHomeLabels, liveScale)
+            ScreenClassNote(screenClass)
         }
-        Stepper(stringResource(R.string.settings_rows), grid.homeRows, GridLimits.HOME_ROWS) { value ->
-            viewModel.updateGrid(screenClass) { it.copy(homeRows = value) }
+        panel {
+            Stepper(stringResource(R.string.settings_columns), grid.homeColumns, GridLimits.HOME_COLUMNS) { value ->
+                viewModel.updateGrid(screenClass) { it.copy(homeColumns = value) }
+            }
         }
-        Stepper(
-            stringResource(R.string.settings_dock),
-            grid.dockSlots,
-            GridLimits.DOCK_SLOTS,
-            display = { if (it == 0) stringResource(R.string.settings_dock_hidden) else it.toString() },
-        ) { value -> viewModel.updateGrid(screenClass) { it.copy(dockSlots = value) } }
-        IconScaleSlider(settings.iconScale, onLiveChange = { liveScale = it }) { scale ->
-            viewModel.update { it.copy(iconScale = scale) }
+        panel {
+            Stepper(stringResource(R.string.settings_rows), grid.homeRows, GridLimits.HOME_ROWS) { value ->
+                viewModel.updateGrid(screenClass) { it.copy(homeRows = value) }
+            }
         }
-        CardDivider()
-        SwitchRow(
+        panel {
+            Stepper(
+                stringResource(R.string.settings_dock),
+                grid.dockSlots,
+                GridLimits.DOCK_SLOTS,
+                display = { if (it == 0) stringResource(R.string.settings_dock_hidden) else it.toString() },
+            ) { value -> viewModel.updateGrid(screenClass) { it.copy(dockSlots = value) } }
+        }
+        panel {
+            IconScaleSlider(settings.iconScale, onLiveChange = { liveScale = it }) { scale ->
+                viewModel.update { it.copy(iconScale = scale) }
+            }
+        }
+        toggle(
             title = stringResource(R.string.settings_subgrid),
             summary = stringResource(R.string.settings_subgrid_summary),
             checked = settings.subgridPositioning,
@@ -517,18 +580,18 @@ private fun LazyListScope.drawerPage(
     viewModel: SettingsViewModel,
     onOpenHidden: () -> Unit,
 ) {
-    item { SectionHeader(stringResource(R.string.settings_section_grid)) }
-    item { DrawerGridCard(settings, viewModel) }
+    item { SparkSectionHeader(stringResource(R.string.settings_section_grid)) }
+    item { DrawerGridGroup(settings, viewModel) }
 
-    item { SectionHeader(stringResource(R.string.settings_hidden_apps)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_hidden_apps)) }
     item {
-        SettingsCard {
+        SparkGroup {
             // no count here, since even how many apps are hidden is something the lock keeps private
-            PageEntry(
-                Icons.Outlined.VisibilityOff,
+            link(
                 stringResource(R.string.settings_hidden_apps),
                 stringResource(R.string.settings_hidden_apps_summary),
-                onOpenHidden,
+                Icons.Outlined.VisibilityOff,
+                onClick = onOpenHidden,
             )
         }
     }
@@ -542,64 +605,54 @@ private fun LazyListScope.hiddenAppsPage(apps: List<HiddenApp>?, mode: HomeMode,
     if (apps == null) return
     if (apps.isEmpty()) {
         item {
-            SettingsCard {
-                Text(
-                    stringResource(if (homeOnly) R.string.settings_hidden_apps_empty_home_only else R.string.settings_hidden_apps_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                )
+            SparkGroup {
+                panel {
+                    SparkEmptyNote(stringResource(if (homeOnly) R.string.settings_hidden_apps_empty_home_only else R.string.settings_hidden_apps_empty))
+                }
             }
         }
         return
     }
     item {
-        SettingsCard {
-            apps.forEach { app -> HiddenAppRow(app, homeOnly, onShow) }
+        SparkGroup {
+            apps.forEach { app ->
+                val showLabel = stringResource(
+                    if (homeOnly) R.string.settings_hidden_apps_show_named_home_only else R.string.settings_hidden_apps_show_named,
+                    app.label,
+                )
+                info(
+                    title = app.label,
+                    summary = null,
+                    key = app.key,
+                    leading = { HiddenAppIcon(app.key) },
+                    trailing = {
+                        TextButton(
+                            onClick = { onShow(app.key) },
+                            // the button alone just says show, so talkback hears which app it brings back
+                            modifier = Modifier.semantics { contentDescription = showLabel },
+                        ) {
+                            Text(stringResource(R.string.settings_hidden_apps_show))
+                        }
+                    },
+                )
+            }
         }
     }
-    item {
-        Text(
-            stringResource(R.string.settings_hidden_apps_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
-        )
-    }
+    item { SparkFooter(stringResource(R.string.settings_hidden_apps_note)) }
 }
 
 @Composable
-private fun HiddenAppRow(app: HiddenApp, homeOnly: Boolean, onShow: (AppKey) -> Unit) {
-    val icon = rememberAppIcon(app.key, HiddenAppIconSize)
-    val showLabel = stringResource(
-        if (homeOnly) R.string.settings_hidden_apps_show_named_home_only else R.string.settings_hidden_apps_show_named,
-        app.label,
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(HiddenAppIconSize))
-        } else {
-            // a neutral plate keeps rows aligned while an icon loads
-            Box(
-                modifier = Modifier
-                    .size(HiddenAppIconSize)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-            )
-        }
-        Spacer(modifier = Modifier.size(16.dp))
-        Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        TextButton(
-            onClick = { onShow(app.key) },
-            // the button alone just says show, so talkback hears which app it brings back
-            modifier = Modifier.semantics { contentDescription = showLabel },
-        ) {
-            Text(stringResource(R.string.settings_hidden_apps_show))
-        }
+private fun HiddenAppIcon(key: AppKey) {
+    val icon = rememberAppIcon(key, HiddenAppIconSize)
+    if (icon != null) {
+        Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(HiddenAppIconSize))
+    } else {
+        // a neutral plate keeps rows aligned while an icon loads
+        Box(
+            modifier = Modifier
+                .size(HiddenAppIconSize)
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+        )
     }
 }
 
@@ -607,30 +660,34 @@ private val HiddenAppIconSize = 40.dp
 
 /** the same icon size setting as on the home page, shown here beside the drawer preview it changes */
 @Composable
-private fun DrawerGridCard(settings: LauncherSettings, viewModel: SettingsViewModel) {
+private fun DrawerGridGroup(settings: LauncherSettings, viewModel: SettingsViewModel) {
     var liveScale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
     val screenClass by viewModel.screenClass.collectAsStateWithLifecycle()
     val columns = settings.grid(screenClass).drawerColumns
     val hasWorkProfile by viewModel.hasWorkProfile.collectAsStateWithLifecycle()
-    SettingsCard {
-        DrawerPreview(columns, liveScale, settings.showDrawerLabels, showTabs = hasWorkProfile && settings.drawerProfileTabs)
-        ScreenClassNote(screenClass)
-        Stepper(stringResource(R.string.settings_columns), columns, GridLimits.DRAWER_COLUMNS) { value ->
-            // drawer columns need no reflow, since nothing is placed in the drawer
-            viewModel.update { current -> current.withGrid(screenClass, current.grid(screenClass).copy(drawerColumns = value)) }
+    SparkGroup {
+        panel {
+            DrawerPreview(columns, liveScale, settings.showDrawerLabels, showTabs = hasWorkProfile && settings.drawerProfileTabs)
+            ScreenClassNote(screenClass)
         }
-        IconScaleSlider(settings.iconScale, onLiveChange = { liveScale = it }) { scale ->
-            viewModel.update { it.copy(iconScale = scale) }
+        panel {
+            Stepper(stringResource(R.string.settings_columns), columns, GridLimits.DRAWER_COLUMNS) { value ->
+                // drawer columns need no reflow, since nothing is placed in the drawer
+                viewModel.update { current -> current.withGrid(screenClass, current.grid(screenClass).copy(drawerColumns = value)) }
+            }
         }
-        CardDivider()
-        SwitchRow(
+        panel {
+            IconScaleSlider(settings.iconScale, onLiveChange = { liveScale = it }) { scale ->
+                viewModel.update { it.copy(iconScale = scale) }
+            }
+        }
+        toggle(
             title = stringResource(R.string.settings_drawer_labels),
             summary = stringResource(R.string.settings_drawer_labels_summary),
             checked = settings.showDrawerLabels,
         ) { on -> viewModel.update { it.copy(showDrawerLabels = on) } }
         if (hasWorkProfile) {
-            CardDivider()
-            SwitchRow(
+            toggle(
                 title = stringResource(R.string.settings_drawer_profile_tabs),
                 summary = stringResource(R.string.settings_drawer_profile_tabs_summary),
                 checked = settings.drawerProfileTabs,
@@ -651,46 +708,7 @@ private fun ScreenClassNote(screenClass: ScreenClass) {
         ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-    )
-}
-
-@Composable
-private fun PageEntry(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(modifier = Modifier.size(20.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun HomeModeRow(selected: HomeMode, onSelect: (HomeMode) -> Unit) {
-    SegmentedSetting(
-        label = stringResource(R.string.settings_home_mode),
-        options = listOf(
-            HomeMode.DRAWER to stringResource(R.string.settings_home_mode_drawer),
-            HomeMode.HOME_ONLY to stringResource(R.string.settings_home_mode_home_only),
-        ),
-        selected = selected,
-        onSelect = onSelect,
-    )
-    Text(
-        stringResource(
-            if (selected == HomeMode.DRAWER) R.string.settings_home_mode_drawer_summary else R.string.settings_home_mode_home_only_summary,
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
 }
 
@@ -702,18 +720,24 @@ private fun Stepper(
     display: @Composable (Int) -> String = { it.toString() },
     onChange: (Int) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
+    // each step ticks, so the count can be felt as well as read
+    val step = { next: Int ->
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onChange(next)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        IconButton(onClick = { onChange(value - 1) }, enabled = value > range.first) {
+        IconButton(onClick = { step(value - 1) }, enabled = value > range.first) {
             Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.settings_decrease, label))
         }
         Text(display(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(56.dp), textAlign = TextAlign.Center)
-        IconButton(onClick = { onChange(value + 1) }, enabled = value < range.last) {
+        IconButton(onClick = { step(value + 1) }, enabled = value < range.last) {
             Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.settings_increase, label))
         }
     }
@@ -729,112 +753,63 @@ private fun IconScaleSlider(scale: Float, onLiveChange: (Float) -> Unit, onChang
             trackRange = GridLimits.ICON_SCALE_MIN * 100f..GridLimits.ICON_SCALE_MAX * 100f,
         )
     }
+    val haptics = LocalHapticFeedback.current
     SettingLabel(stringResource(R.string.settings_icon_size, state.value.roundToInt()))
     Slider(
         state = state,
         onValueChange = {
+            // the slider snaps to steps, so a tick marks each one the thumb reaches
+            if (it.roundToInt() != state.value.roundToInt()) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             state.value = it
             // only the preview follows the drag; the setting itself is written on release
             onLiveChange(it.roundToInt() / 100f)
         },
         // icons re-render once per release instead of once per frame of the drag
         onValueChangeFinished = { onChange(state.value.roundToInt() / 100f) },
-        modifier = Modifier.padding(horizontal = 24.dp),
-    )
-}
-
-@Composable
-internal fun SectionHeader(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
     )
 }
 
 @Composable
 private fun SettingLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> SegmentedSetting(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    SettingLabel(label)
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 4.dp),
-    ) {
-        options.forEachIndexed { index, (value, text) ->
-            SegmentedButton(
-                selected = value == selected,
-                onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { Text(text) }
-        }
-    }
-}
-
-@Composable
-private fun ThemeModeRow(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) = SegmentedSetting(
-    label = stringResource(R.string.settings_theme),
-    options = listOf(
-        ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
-        ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
-        ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
-    ),
-    selected = selected,
-    onSelect = onSelect,
-)
-
-@Composable
-private fun ColorSourceRow(selected: ColorSource, onSelect: (ColorSource) -> Unit) = SegmentedSetting(
-    label = stringResource(R.string.settings_color_source),
-    options = listOf(
-        ColorSource.WALLPAPER to stringResource(R.string.settings_color_wallpaper),
-        ColorSource.CUSTOM to stringResource(R.string.settings_color_custom),
-    ),
-    selected = selected,
-    onSelect = onSelect,
-)
 
 /** preset swatches for a quick pick, plus a hue slider for anything in between */
 @Composable
 private fun SeedColorPicker(selected: Int, onSelect: (Int) -> Unit, onPreview: (Int) -> Unit, onCommit: (Int) -> Unit) {
-    SettingLabel(stringResource(R.string.settings_custom_color))
     Row(
         modifier = Modifier
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SwatchColors.forEach { color ->
             val description = stringResource(R.string.settings_color_swatch, "#%06X".format(color and 0xFFFFFF))
+            val swatch = Color(color)
+            // 48dp is material's minimum touch target; the swatches pick one color, so they read as radio buttons
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .background(Color(color), CircleShape)
+                    .size(48.dp)
+                    .background(swatch, CircleShape)
                     .border(
                         width = if (color == selected) 3.dp else 0.dp,
                         color = MaterialTheme.colorScheme.onSurface,
                         shape = CircleShape,
                     )
-                    .clickable { onSelect(color) }
+                    .selectable(selected = color == selected, role = Role.RadioButton) { onSelect(color) }
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {
-                if (color == selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
+                // the swatches run from yellow to deep purple, so the check takes whichever of black
+                // and white stands out against its own swatch
+                val check = if (swatch.luminance() > 0.4f) Color.Black else Color.White
+                if (color == selected) Icon(Icons.Filled.Check, contentDescription = null, tint = check)
             }
         }
     }
     val hue = remember(selected) { SliderState(value = hueOf(selected), trackRange = 0f..359f) }
-    Text(
-        stringResource(R.string.settings_hue),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(start = 24.dp, top = 8.dp),
-    )
+    SettingLabel(stringResource(R.string.settings_hue))
     Slider(
         state = hue,
         onValueChange = {
@@ -843,7 +818,7 @@ private fun SeedColorPicker(selected: Int, onSelect: (Int) -> Unit, onPreview: (
             onPreview(seedFromHue(it))
         },
         onValueChangeFinished = { onCommit(seedFromHue(hue.value)) },
-        modifier = Modifier.padding(horizontal = 24.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
     )
 }
 
@@ -856,31 +831,6 @@ private fun hueOf(argb: Int): Float {
     return hsv[0]
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PaletteStyleRow(selected: PaletteStyleOption, onSelect: (PaletteStyleOption) -> Unit) {
-    SettingLabel(stringResource(R.string.settings_palette_style))
-    val labels = mapOf(
-        PaletteStyleOption.TONAL_SPOT to stringResource(R.string.settings_style_tonal_spot),
-        PaletteStyleOption.VIBRANT to stringResource(R.string.settings_style_vibrant),
-        PaletteStyleOption.EXPRESSIVE to stringResource(R.string.settings_style_expressive),
-        PaletteStyleOption.FIDELITY to stringResource(R.string.settings_style_fidelity),
-        PaletteStyleOption.MONOCHROME to stringResource(R.string.settings_style_monochrome),
-    )
-    // chips wrap instead of scrolling so every style is visible without discovering a swipe
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        PaletteStyleOption.entries.forEach { style ->
-            FilterChip(selected = style == selected, onClick = { onSelect(style) }, label = { Text(labels.getValue(style)) })
-        }
-    }
-}
-
 /** the main palette roles as swatches, so a style change is visible before leaving settings */
 @Composable
 private fun PalettePreview() {
@@ -888,7 +838,7 @@ private fun PalettePreview() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer, scheme.surfaceContainerHighest)
@@ -902,7 +852,7 @@ private fun IconPreviewRow(viewModel: SettingsViewModel) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         apps.forEach { key ->
@@ -925,18 +875,22 @@ private fun IconShapeRow(selected: IconShape, onSelect: (IconShape) -> Unit) {
         IconShape.TEARDROP to stringResource(R.string.settings_shape_teardrop),
     )
     val base = LocalIconStyle.current
+    // full width before the scroll keeps that width as a minimum, so the shapes center like the
+    // preview above when they fit and still scroll when a narrow screen or large text overflows
     Row(
         modifier = Modifier
+            .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
         IconShape.entries.forEach { shape ->
             val outline = rememberIconShape(base.copy(shape = shape, cornerPercent = if (shape == IconShape.ROUNDED) 30 else base.cornerPercent))
             val isSelected = shape == selected
+            // the shapes pick one outline, so each reads as a radio button to talkback
             Column(
                 modifier = Modifier
-                    .clickable { onSelect(shape) }
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(shape) }
                     .padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -944,7 +898,8 @@ private fun IconShapeRow(selected: IconShape, onSelect: (IconShape) -> Unit) {
                     modifier = Modifier
                         .size(48.dp)
                         .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            // surface variant stays visible against the bright panel in both themes
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             outline,
                         ),
                 )
@@ -959,8 +914,14 @@ private fun IconShapeRow(selected: IconShape, onSelect: (IconShape) -> Unit) {
     }
 }
 
+/** the icon pack choice as a segment that opens the pack picker */
 @Composable
-private fun IconPackRow(selected: String?, viewModel: SettingsViewModel) {
+private fun SparkGroupScope.iconPackLink(selected: String?, viewModel: SettingsViewModel) = entry { shapes ->
+    IconPackRow(selected, viewModel, shapes)
+}
+
+@Composable
+private fun IconPackRow(selected: String?, viewModel: SettingsViewModel, shapes: ListItemShapes) {
     val packs by viewModel.packs.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
     val none = stringResource(R.string.settings_icon_pack_none)
@@ -968,18 +929,17 @@ private fun IconPackRow(selected: String?, viewModel: SettingsViewModel) {
     // itself is kept so reinstalling the pack brings its icons back
     val active = packs?.firstOrNull { it.packageName == selected }
     val current = active?.label ?: none
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { choosing = true }
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-    ) {
-        Text(stringResource(R.string.settings_icon_pack), style = MaterialTheme.typography.bodyLarge)
-        Text(current, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    SegmentedListItem(
+        onClick = { choosing = true },
+        shapes = shapes,
+        colors = groupRowColors(),
+        modifier = RowModifier,
+        verticalAlignment = RowAlignment,
+        supportingContent = { Text(current) },
+    ) { Text(stringResource(R.string.settings_icon_pack)) }
     if (choosing) {
         val choices = listOf(Choice<String?>(null, none)) + packs.orEmpty().map { Choice<String?>(it.packageName, it.label) }
-        ChoiceDialog(
+        SparkChoiceDialog(
             title = stringResource(R.string.settings_icon_pack),
             choices = choices,
             selected = active?.packageName,
@@ -989,18 +949,7 @@ private fun IconPackRow(selected: String?, viewModel: SettingsViewModel) {
             },
             onDismiss = { choosing = false },
             // with no packs the only choice is app icons, so the dialog also says where packs come from
-            footer = if (packs?.isEmpty() == true) {
-                {
-                    Text(
-                        stringResource(R.string.settings_icon_pack_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-            } else {
-                null
-            },
+            note = if (packs?.isEmpty() == true) stringResource(R.string.settings_icon_pack_empty) else null,
         )
     }
 }
@@ -1014,34 +963,8 @@ private fun CornerSlider(percent: Int, onChange: (Int) -> Unit) {
         onValueChange = { state.value = it },
         // icons re-render once per release instead of once per frame of the drag
         onValueChangeFinished = { onChange(state.value.roundToInt()) },
-        modifier = Modifier.padding(horizontal = 24.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
     )
-}
-
-@Composable
-internal fun SwitchRow(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    indent: Dp = 0.dp,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(start = 24.dp + indent, end = 24.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = color)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(modifier = Modifier.size(16.dp))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-    }
 }
 
 private fun Context.findActivity(): android.app.Activity? {

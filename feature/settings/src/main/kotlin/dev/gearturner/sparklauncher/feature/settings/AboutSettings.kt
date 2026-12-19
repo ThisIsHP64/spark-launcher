@@ -1,8 +1,15 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.LogoFill
+import dev.gearturner.sparklauncher.core.design.SparkTokens
+import dev.gearturner.sparklauncher.core.design.SparkGroup
+import dev.gearturner.sparklauncher.core.design.link
+import dev.gearturner.sparklauncher.core.design.info
+import dev.gearturner.sparklauncher.core.design.SparkSectionHeader
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -15,13 +22,10 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,7 +39,6 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +47,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -88,33 +90,34 @@ internal fun licenseParagraphs(text: String): List<String> =
         .map { paragraph -> paragraph.lines().joinToString(" ") { it.trim() }.replace(Regex(" {2,}"), " ").trim() }
         .filter { it.isNotEmpty() }
 
-internal fun LazyListScope.aboutPage(onOpenLicense: (LicenseKind) -> Unit, onOpenLibraries: () -> Unit) {
+internal fun LazyListScope.aboutPage(onOpenLicense: (LicenseKind) -> Unit, onOpenLibraries: () -> Unit, notify: (String) -> Unit) {
     item { BrandHeader(showDetails = true) }
-    item { SectionHeader(stringResource(R.string.settings_about_updates)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_about_updates)) }
     item {
         val context = LocalContext.current
-        SettingsCard {
-            AboutRow(
-                Icons.Outlined.SystemUpdate,
+        val noBrowser = stringResource(R.string.settings_about_no_browser)
+        SparkGroup {
+            link(
                 stringResource(R.string.settings_about_check_updates),
                 stringResource(R.string.settings_about_check_updates_summary),
-            ) { openReleasesPage(context) }
+                Icons.Outlined.SystemUpdate,
+            ) { openReleasesPage(context) { notify(noBrowser) } }
         }
     }
-    item { SectionHeader(stringResource(R.string.settings_about_credits)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_about_credits)) }
     item {
-        SettingsCard {
-            AboutRow(Icons.Outlined.Person, stringResource(R.string.settings_about_author), stringResource(R.string.settings_about_author_role))
+        SparkGroup {
+            info(stringResource(R.string.settings_about_author), stringResource(R.string.settings_about_author_role), Icons.Outlined.Person)
         }
     }
-    item { SectionHeader(stringResource(R.string.settings_about_legal)) }
+    item { SparkSectionHeader(stringResource(R.string.settings_about_legal)) }
     item {
-        SettingsCard {
-            AboutRow(Icons.Outlined.Shield, stringResource(R.string.settings_about_privacy), stringResource(R.string.settings_about_privacy_summary))
-            AboutRow(Icons.Outlined.Description, stringResource(R.string.settings_about_license), stringResource(R.string.settings_license_gpl3)) {
+        SparkGroup {
+            info(stringResource(R.string.settings_about_privacy), stringResource(R.string.settings_about_privacy_summary), Icons.Outlined.Shield)
+            link(stringResource(R.string.settings_about_license), stringResource(R.string.settings_license_gpl3), Icons.Outlined.Description) {
                 onOpenLicense(LicenseKind.GPL3)
             }
-            AboutRow(Icons.Outlined.Code, stringResource(R.string.settings_about_libraries), stringResource(R.string.settings_about_libraries_summary)) {
+            link(stringResource(R.string.settings_about_libraries), stringResource(R.string.settings_about_libraries_summary), Icons.Outlined.Code) {
                 onOpenLibraries()
             }
         }
@@ -134,9 +137,9 @@ internal fun LazyListScope.aboutPage(onOpenLicense: (LicenseKind) -> Unit, onOpe
 
 internal fun LazyListScope.librariesPage(onOpenLicense: (LicenseKind) -> Unit) {
     item {
-        SettingsCard {
+        SparkGroup {
             OpenSourceLibraries.forEach { library ->
-                AboutRow(icon = null, title = library.name, summary = "${library.owner} · ${stringResource(library.license.title)}") {
+                link(title = library.name, summary = "${library.owner} · ${stringResource(library.license.title)}", key = library.name) {
                     onOpenLicense(library.license)
                 }
             }
@@ -176,26 +179,34 @@ private fun readLicense(resources: Resources, kind: LicenseKind): List<String> =
 }
 
 /**
- * spark's glyph on its own, the ring and the spark leaving it, filled with the fire gradient from the
- * launcher icon. it is drawn from the same coordinates as art/spark-launcher-icon.svg, cropped to the
- * glyph's 50 unit square, so the two never drift apart in shape.
+ * spark's glyph on its own, the ring and the spark leaving it, in the theme's primary color or the
+ * launcher icon's fire gradient, per the design choices in effect. it is drawn from the same
+ * coordinates as art/spark-launcher-icon.svg, cropped to the glyph's 50 unit square, so the two
+ * never drift apart in shape.
  */
 @Composable
 internal fun SparkGlyph(size: Dp, modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
+    val gradient = SparkTokens.Choices.logoFill == LogoFill.Fire
     Canvas(modifier = modifier.size(size)) {
         val unit = this.size.minDimension / GLYPH_SPAN
-        val fire = Brush.linearGradient(
-            0f to Color(0xFFFFC233),
-            0.5f to Color(0xFFFF6B1A),
-            1f to Color(0xFFD3300C),
-            start = Offset.Zero,
-            end = Offset(this.size.width, this.size.height),
-        )
+        val fill = if (gradient) {
+            // the launcher icon's fire, corner to corner
+            Brush.linearGradient(
+                0f to Color(0xFFFFC233),
+                0.5f to Color(0xFFFF6B1A),
+                1f to Color(0xFFD3300C),
+                start = Offset.Zero,
+                end = Offset(this.size.width, this.size.height),
+            )
+        } else {
+            SolidColor(primary)
+        }
         fun at(x: Float, y: Float) = Offset((x - GLYPH_LEFT) * unit, (y - GLYPH_TOP) * unit)
         val radius = RING_RADIUS * unit
         // the ring opens between 80 and 10 degrees above the right, where the spark escapes
         drawArc(
-            brush = fire,
+            brush = fill,
             startAngle = -10f,
             sweepAngle = 290f,
             useCenter = false,
@@ -203,7 +214,7 @@ internal fun SparkGlyph(size: Dp, modifier: Modifier = Modifier) {
             size = Size(radius * 2, radius * 2),
             style = Stroke(width = RING_STROKE * unit, cap = StrokeCap.Round),
         )
-        drawCircle(brush = fire, radius = SPARK_RADIUS * unit, center = at(SPARK_X, SPARK_Y))
+        drawCircle(brush = fill, radius = SPARK_RADIUS * unit, center = at(SPARK_X, SPARK_Y))
     }
 }
 
@@ -266,34 +277,14 @@ internal fun BrandHeader(showDetails: Boolean) {
     }
 }
 
-@Composable
-private fun AboutRow(icon: ImageVector?, title: String, summary: String, onClick: (() -> Unit)? = null) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(modifier = Modifier.size(20.dp))
-        }
-        Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 /** the app has no internet access of its own, so updates are checked by handing the page to the browser */
-private fun openReleasesPage(context: Context) {
+private fun openReleasesPage(context: Context, onNoBrowser: () -> Unit) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
         Log.w("AboutSettings", "no browser to open the releases page", e)
-        Toast.makeText(context, R.string.settings_about_no_browser, Toast.LENGTH_SHORT).show()
+        onNoBrowser()
     }
 }
 

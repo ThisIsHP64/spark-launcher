@@ -1,7 +1,9 @@
 package dev.gearturner.sparklauncher.core.theme
 
 import android.app.WallpaperColors
+import android.app.UiModeManager
 import android.app.WallpaperManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -22,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.dynamicColorScheme
 import dev.gearturner.sparklauncher.core.model.ColorSource
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
@@ -48,16 +51,26 @@ fun SparkTheme(
     }
     val context = LocalContext.current
     val wallpaperSeed = rememberWallpaperSeed()
+    val contrast = rememberSystemContrast()
     val useSystemScheme = settings.colorSource == ColorSource.WALLPAPER && settings.paletteStyle == PaletteStyleOption.TONAL_SPOT
     val seed = when (settings.colorSource) {
         ColorSource.WALLPAPER -> wallpaperSeed ?: Color(settings.seedColor)
         ColorSource.CUSTOM -> Color(settings.seedColor)
     }
-    val colors = remember(useSystemScheme, seed, dark, settings.paletteStyle, context) {
+    val colors = remember(useSystemScheme, seed, dark, settings.paletteStyle, contrast, context) {
         if (useSystemScheme) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
-            dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = settings.paletteStyle.toKolor())
+            // the 2025 spec is what the system's own scheme follows on current android, so a custom seed
+            // or palette style changes only the colors, never the rules that place them
+            dynamicColorScheme(
+                seedColor = seed,
+                isDark = dark,
+                isAmoled = false,
+                style = settings.paletteStyle.toKolor(),
+                contrastLevel = contrast,
+                specVersion = ColorSpec.SpecVersion.SPEC_2025,
+            )
         }
     }
     val dotColor = remember(colors, settings.paletteStyle, dark) { colors.notificationDotColor(settings.paletteStyle, dark) }
@@ -89,6 +102,33 @@ private fun rememberWallpaperSeed(): Color? {
     }
     return colors?.primaryColor?.toArgb()?.let(::Color)
 }
+
+/**
+ * the contrast level picked in the system's accessibility settings, updated live. the system scheme
+ * applies it by itself; generated schemes need it passed in.
+ */
+@Composable
+private fun rememberSystemContrast(): Double {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return contrastLevel(Build.VERSION.SDK_INT) { 0f }
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(UiModeManager::class.java) } ?: return 0.0
+    var level by remember(manager) { mutableStateOf(contrastLevel(Build.VERSION.SDK_INT) { manager.contrast }) }
+    DisposableEffect(manager) {
+        val listener = UiModeManager.ContrastChangeListener { changed ->
+            level = contrastLevel(Build.VERSION.SDK_INT) { changed }
+        }
+        manager.addContrastChangeListener(context.mainExecutor, listener)
+        onDispose { manager.removeContrastChangeListener(listener) }
+    }
+    return level
+}
+
+/**
+ * the contrast to generate a scheme with. android 14 added the setting; before it every scheme is
+ * standard contrast, and a reading outside the documented range is clamped back into it.
+ */
+internal fun contrastLevel(sdk: Int, read: () -> Float): Double =
+    if (sdk < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) 0.0 else read().toDouble().coerceIn(-1.0, 1.0)
 
 private fun readColors(manager: WallpaperManager): WallpaperColors? = try {
     manager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)

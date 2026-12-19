@@ -1,14 +1,16 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
+import dev.gearturner.sparklauncher.core.design.SparkSwitch
+import dev.gearturner.sparklauncher.core.design.SparkTokens
+import dev.gearturner.sparklauncher.core.design.steadyShapes
+import androidx.compose.material3.ListItemColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +37,8 @@ fun WidgetOptionsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        // the choice dialogs' colors: settings row tiles on the settings page color
+        containerColor = SparkTokens.PageColor,
         title = { Text(stringResource(R.string.widget_options_title)) },
         text = {
             // one segmented group, so the five controls read as a single settings card
@@ -58,7 +62,8 @@ fun WidgetOptionsDialog(
                 }
             }
         },
-        confirmButton = { FilledTonalButton(onClick = { onSave(options) }) { Text(stringResource(R.string.widget_save)) } },
+        // dialog actions are text buttons, with the confirming one at the trailing edge
+        confirmButton = { TextButton(onClick = { onSave(options) }) { Text(stringResource(R.string.widget_save)) } },
         dismissButton = {
             TextButton(onClick = {
                 onPreview(initial)
@@ -72,8 +77,10 @@ fun WidgetOptionsDialog(
 private fun ToggleRow(label: String, checked: Boolean, index: Int, onChange: (Boolean) -> Unit) {
     SegmentedListItem(
         onClick = { onChange(!checked) },
-        shapes = ListItemDefaults.segmentedShapes(index, ROW_COUNT),
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        shapes = steadyShapes(index, ROW_COUNT),
+        colors = rowColors(),
+        // the row handles the tap, so the switch only shows the state
+        trailingContent = { SparkSwitch(checked) },
     ) {
         Text(label)
     }
@@ -82,11 +89,15 @@ private fun ToggleRow(label: String, checked: Boolean, index: Int, onChange: (Bo
 @Composable
 private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, index: Int, onChange: (Float) -> Unit) {
     SegmentedListItem(
-        shapes = ListItemDefaults.segmentedShapes(index, ROW_COUNT),
+        shapes = steadyShapes(index, ROW_COUNT),
+        colors = rowColors(),
         supportingContent = { Slider(value = value, onValueChange = onChange, valueRange = range) },
     ) {
         Text(label)
     }
 }
+
+@Composable
+private fun rowColors(): ListItemColors = ListItemDefaults.segmentedColors(containerColor = SparkTokens.RowColor)
 
 private const val ROW_COUNT = 5

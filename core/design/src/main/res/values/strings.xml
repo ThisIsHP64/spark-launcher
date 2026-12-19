@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_close">Close</string>
+    <string name="design_choice_search">Search</string>
+    <string name="design_clear_search">Clear search</string>
+</resources>

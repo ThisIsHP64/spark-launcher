@@ -32,6 +32,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // opt in only, for one build that lets adb copy an installed release's data out
+            isDebuggable = providers.gradleProperty("spark.debuggableRelease").orNull == "true"
         }
         debug {
             applicationIdSuffix = ".debug"

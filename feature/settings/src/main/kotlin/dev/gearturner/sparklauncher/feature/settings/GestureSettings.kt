@@ -1,29 +1,31 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.Choice
+import dev.gearturner.sparklauncher.core.design.SparkGroup
+import dev.gearturner.sparklauncher.core.design.SparkTokens
+import dev.gearturner.sparklauncher.core.design.toggle
+import dev.gearturner.sparklauncher.core.design.ToggleRow
+import dev.gearturner.sparklauncher.core.design.RowModifier
+import dev.gearturner.sparklauncher.core.design.RowAlignment
+import dev.gearturner.sparklauncher.core.design.groupRowColors
+import dev.gearturner.sparklauncher.core.design.SparkChoiceDialog
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.SegmentedListItem
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gearturner.sparklauncher.core.apps.SparkAccessibility
@@ -32,8 +34,6 @@ import dev.gearturner.sparklauncher.core.model.GestureAction
 import dev.gearturner.sparklauncher.core.model.GestureBinding
 import dev.gearturner.sparklauncher.core.model.HomeMode
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
-import dev.gearturner.sparklauncher.core.ui.Choice
-import dev.gearturner.sparklauncher.core.ui.ChoiceDialog
 import dev.gearturner.sparklauncher.core.ui.AppChoiceIcon
 
 /** actions in the order the chooser lists them, roughly from most to least common */
@@ -52,13 +52,10 @@ private val ActionOrder = listOf(
 internal fun LazyListScope.gesturesPage(settings: LauncherSettings, viewModel: SettingsViewModel) {
     item { ServiceCard(settings, viewModel) }
     item {
-        SettingsCard {
-            Gesture.entries.forEachIndexed { index, gesture ->
+        SparkGroup {
+            Gesture.entries.forEach { gesture ->
                 // keyed so each row keeps its own dialog state when the list above it changes
-                key(gesture.name) {
-                    if (index > 0) CardDivider()
-                    GestureRow(gesture, settings, viewModel)
-                }
+                entry(key = gesture.name) { shapes -> GestureRow(gesture, settings, viewModel, shapes) }
             }
         }
     }
@@ -83,29 +80,25 @@ private fun ServiceCard(settings: LauncherSettings, viewModel: SettingsViewModel
 }
 
 @Composable
-private fun GestureRow(gesture: Gesture, settings: LauncherSettings, viewModel: SettingsViewModel) {
+private fun GestureRow(gesture: Gesture, settings: LauncherSettings, viewModel: SettingsViewModel, shapes: ListItemShapes) {
     var choosing by remember { mutableStateOf(false) }
     var pickingApp by remember { mutableStateOf(false) }
     val binding = settings.gestures.bindingFor(gesture)
     val apps by viewModel.allApps.collectAsStateWithLifecycle()
     val appLabel = binding.app?.let { key -> apps.firstOrNull { it.key == key }?.label }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { choosing = true }
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-    ) {
-        Text(gestureTitle(gesture), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            text = if (binding.action == GestureAction.OPEN_APP && appLabel != null) {
-                stringResource(R.string.gesture_action_open_named_app, appLabel)
-            } else {
-                actionTitle(binding.action, settings.homeMode)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val current = if (binding.action == GestureAction.OPEN_APP && appLabel != null) {
+        stringResource(R.string.gesture_action_open_named_app, appLabel)
+    } else {
+        actionTitle(binding.action, settings.homeMode)
     }
+    SegmentedListItem(
+        onClick = { choosing = true },
+        shapes = shapes,
+        colors = groupRowColors(),
+        modifier = RowModifier,
+        verticalAlignment = RowAlignment,
+        supportingContent = { Text(current) },
+    ) { Text(gestureTitle(gesture)) }
     val save: (GestureBinding) -> Unit = { next -> viewModel.update { it.copy(gestures = it.gestures.with(gesture, next)) } }
     if (choosing) {
         // in home only mode the drawer is search only, so its entry would just repeat open search
@@ -113,7 +106,7 @@ private fun GestureRow(gesture: Gesture, settings: LauncherSettings, viewModel: 
         val actions = if (homeOnly) ActionOrder - GestureAction.OPEN_DRAWER else ActionOrder
         val selected = if (homeOnly && binding.action == GestureAction.OPEN_DRAWER) GestureAction.OPEN_SEARCH else binding.action
         val serviceHint = stringResource(R.string.gesture_needs_service_hint)
-        ChoiceDialog(
+        SparkChoiceDialog(
             title = gestureTitle(gesture),
             choices = actions.map { action ->
                 Choice(action, actionTitle(action, settings.homeMode), supporting = serviceHint.takeIf { action.needsAccessibilityService })
@@ -127,7 +120,7 @@ private fun GestureRow(gesture: Gesture, settings: LauncherSettings, viewModel: 
         )
     }
     if (pickingApp) {
-        ChoiceDialog(
+        SparkChoiceDialog(
             title = stringResource(R.string.gesture_pick_app),
             choices = apps.map { app ->
                 Choice(app.key, app.label, leading = { AppChoiceIcon(app.key) })
@@ -172,18 +165,18 @@ private fun actionTitle(action: GestureAction, mode: HomeMode): String = stringR
 
 internal fun LazyListScope.searchPage(settings: LauncherSettings, viewModel: SettingsViewModel) {
     item {
-        SettingsCard {
-            SwitchRow(
+        SparkGroup {
+            toggle(
                 title = stringResource(R.string.settings_search_shortcuts),
                 summary = stringResource(R.string.settings_search_shortcuts_summary),
                 checked = settings.searchShortcuts,
             ) { on -> viewModel.update { it.copy(searchShortcuts = on) } }
-            SwitchRow(
+            toggle(
                 title = stringResource(R.string.settings_search_settings),
                 summary = stringResource(R.string.settings_search_settings_summary),
                 checked = settings.searchSettings,
             ) { on -> viewModel.update { it.copy(searchSettings = on) } }
-            ContactsRow(settings, viewModel)
+            entry { shapes -> ContactsRow(settings, viewModel, shapes) }
         }
     }
 }
@@ -193,7 +186,7 @@ internal fun LazyListScope.searchPage(settings: LauncherSettings, viewModel: Set
  * before the system prompt, so the permission is never asked for without context.
  */
 @Composable
-private fun ContactsRow(settings: LauncherSettings, viewModel: SettingsViewModel) {
+private fun ContactsRow(settings: LauncherSettings, viewModel: SettingsViewModel, shapes: ListItemShapes) {
     val granted by viewModel.contactsGranted.collectAsStateWithLifecycle()
     var explaining by remember { mutableStateOf(false) }
     LifecycleResumeEffect(viewModel) {
@@ -204,12 +197,13 @@ private fun ContactsRow(settings: LauncherSettings, viewModel: SettingsViewModel
         viewModel.refreshSystemState()
         if (ok) viewModel.update { it.copy(searchContacts = true) }
     }
-    SwitchRow(
+    ToggleRow(
         title = stringResource(R.string.settings_search_contacts),
         summary = stringResource(
             if (settings.searchContacts && !granted) R.string.settings_search_contacts_revoked else R.string.settings_search_contacts_summary,
         ),
         checked = settings.searchContacts && granted,
+        shapes = shapes,
     ) { on ->
         when {
             !on -> viewModel.update { it.copy(searchContacts = false) }
@@ -220,10 +214,13 @@ private fun ContactsRow(settings: LauncherSettings, viewModel: SettingsViewModel
     if (explaining) {
         AlertDialog(
             onDismissRequest = { explaining = false },
+            // the same color as the choice dialogs, so every settings dialog reads as one family
+            containerColor = SparkTokens.PageColor,
             title = { Text(stringResource(R.string.settings_search_contacts)) },
             text = { Text(stringResource(R.string.settings_search_contacts_explain)) },
             confirmButton = {
-                FilledTonalButton(onClick = {
+                // dialog actions are text buttons, with the confirming one at the trailing edge
+                TextButton(onClick = {
                     explaining = false
                     request.launch(Manifest.permission.READ_CONTACTS)
                 }) { Text(stringResource(R.string.settings_continue)) }

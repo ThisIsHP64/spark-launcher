@@ -1,12 +1,18 @@
 package dev.gearturner.sparklauncher.feature.settings
 
+import dev.gearturner.sparklauncher.core.design.SparkGroup
+import dev.gearturner.sparklauncher.core.design.SparkTokens
+import dev.gearturner.sparklauncher.core.design.panel
+import dev.gearturner.sparklauncher.core.design.RowModifier
+import dev.gearturner.sparklauncher.core.design.RowAlignment
+import dev.gearturner.sparklauncher.core.design.groupRowColors
+import dev.gearturner.sparklauncher.core.design.SparkFooter
+import dev.gearturner.sparklauncher.core.design.SparkEmptyNote
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -21,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,66 +47,53 @@ internal fun LazyListScope.pinnedShortcutsPage(
     if (shortcuts == null) return
     if (shortcuts.isEmpty()) {
         item {
-            SettingsCard {
-                Text(
-                    stringResource(if (hasAccess) R.string.settings_pinned_empty else R.string.settings_pinned_no_access),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                )
+            SparkGroup {
+                panel { SparkEmptyNote(stringResource(if (hasAccess) R.string.settings_pinned_empty else R.string.settings_pinned_no_access)) }
             }
         }
         return
     }
     item {
-        SettingsCard {
-            shortcuts.forEach { entry -> PinnedShortcutRow(entry, onDelete) }
+        SparkGroup {
+            shortcuts.forEach { pinned ->
+                entry(key = pinned.shortcut.key) { shapes -> PinnedShortcutRow(pinned, onDelete, shapes) }
+            }
         }
     }
-    item {
-        Text(
-            stringResource(R.string.settings_pinned_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
-        )
-    }
+    item { SparkFooter(stringResource(R.string.settings_pinned_note)) }
 }
 
 @Composable
-private fun PinnedShortcutRow(entry: PinnedShortcut, onDelete: (ShortcutKey) -> Unit) {
+private fun PinnedShortcutRow(entry: PinnedShortcut, onDelete: (ShortcutKey) -> Unit, shapes: ListItemShapes) {
     var confirming by remember { mutableStateOf(false) }
     DismissOnStop { confirming = false }
     val name = entry.shortcut.menuLabel
     val usage = usageLines(entry)
     val removeLabel = stringResource(R.string.settings_pinned_remove_named, name)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ShortcutChoiceIcon(entry.shortcut.key, owner = null)
-        Spacer(modifier = Modifier.size(16.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(R.string.settings_pinned_from, entry.appLabel),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            usage.forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SegmentedListItem(
+        shapes = shapes,
+        colors = groupRowColors(),
+        modifier = RowModifier,
+        verticalAlignment = RowAlignment,
+        leadingContent = { ShortcutChoiceIcon(entry.shortcut.key, owner = null) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.settings_pinned_from, entry.appLabel))
+                usage.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
             }
-        }
-        // the icon alone says nothing, so talkback hears which shortcut it removes
-        IconButton(onClick = { confirming = true }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
-            Icon(Icons.Outlined.Delete, contentDescription = null)
-        }
-    }
+        },
+        trailingContent = {
+            // the icon alone says nothing, so talkback hears which shortcut it removes
+            IconButton(onClick = { confirming = true }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
+                Icon(Icons.Outlined.Delete, contentDescription = null)
+            }
+        },
+    ) { Text(name) }
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
+            // the same color as the choice dialogs, so every settings dialog reads as one family
+            containerColor = SparkTokens.PageColor,
             title = { Text(stringResource(R.string.settings_pinned_confirm_title, name)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

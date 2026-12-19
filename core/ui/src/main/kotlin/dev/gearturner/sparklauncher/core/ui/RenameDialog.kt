@@ -1,7 +1,7 @@
 package dev.gearturner.sparklauncher.core.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilledTonalButton
+import dev.gearturner.sparklauncher.core.design.SparkTokens
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -41,6 +41,8 @@ fun RenameDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        // the same color as the choice dialogs, so every launcher dialog reads as one family
+        containerColor = SparkTokens.PageColor,
         title = { Text(stringResource(R.string.ui_rename_title)) },
         text = {
             OutlinedTextField(
@@ -53,8 +55,9 @@ fun RenameDialog(
                 modifier = Modifier.focusRequester(focus),
             )
         },
+        // dialog actions are text buttons, with the confirming one at the trailing edge
         confirmButton = {
-            FilledTonalButton(onClick = { onConfirm(state.text.toString().ifBlank { null }) }) {
+            TextButton(onClick = { onConfirm(state.text.toString().ifBlank { null }) }) {
                 Text(stringResource(R.string.ui_save))
             }
         },

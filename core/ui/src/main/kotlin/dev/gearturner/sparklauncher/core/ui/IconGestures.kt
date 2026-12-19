@@ -1,5 +1,12 @@
 package dev.gearturner.sparklauncher.core.ui
 
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -38,6 +45,9 @@ interface IconDragHandler {
  * [LocalIconSwipeClaim] which ones it owns, and every other swipe keeps its normal meaning. an icon
  * with no swipe action runs the original detector unchanged.
  *
+ * while a finger rests on it, before its menu opens, the item grows a little as pixel launcher's
+ * icons do; it settles back when the finger lifts, swipes, or the menu opens.
+ *
  * the detector is keyed on nothing and reads the callbacks through updated state: callers rebuild
  * their lambdas whenever home state emits, and restarting the detector mid drag would orphan the
  * drag session with nobody left to move or end it.
@@ -59,7 +69,17 @@ fun Modifier.iconGestures(
     val currentSwipeUp by rememberUpdatedState(swipeUp)
     val currentSwipeDown by rememberUpdatedState(swipeDown)
     val claim by rememberUpdatedState(LocalIconSwipeClaim.current)
-    return pointerInput(Unit) {
+    var held by remember { mutableStateOf(false) }
+    val grow = animateFloatAsState(
+        targetValue = if (held) LauncherTokens.IconPressScale else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "icon_press",
+    )
+    // read inside the layer so the growth only redraws, never recomposes
+    return graphicsLayer {
+        scaleX = grow.value
+        scaleY = grow.value
+    }.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)
             // claiming the press stops tap detectors behind the icon, such as the empty space long
@@ -70,6 +90,7 @@ fun Modifier.iconGestures(
             val hasSwipes = canSwipeUp || canSwipeDown
             val activeClaim = claim?.takeIf { hasSwipes }
             activeClaim?.set(canSwipeUp, canSwipeDown)
+            held = true
             try {
                 var up: PointerInputChange? = null
                 var swipe: SwipeDirection? = null
@@ -89,6 +110,8 @@ fun Modifier.iconGestures(
                 } catch (e: PointerEventTimeoutCancellationException) {
                     false
                 }
+                // a lift, a swipe, or the long press all end the resting press
+                held = false
                 swipe?.let { direction ->
                     val action = if (direction == SwipeDirection.UP) currentSwipeUp else currentSwipeDown
                     trackSwipe(down, direction, SWIPE_TRIGGER.toPx()) {
@@ -140,8 +163,10 @@ fun Modifier.iconGestures(
                     if (dragging) currentDragHandler?.onDragCancel()
                 }
             } finally {
-                // cleared on every exit, including cancellation, so a claim never outlives its touch
+                // cleared on every exit, including cancellation, so a claim and the growth never
+                // outlive their touch
                 activeClaim?.clear()
+                held = false
             }
         }
     }

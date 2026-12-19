@@ -1,5 +1,9 @@
 package dev.gearturner.sparklauncher
 
+import androidx.compose.material3.SheetValue
+import dev.gearturner.sparklauncher.core.design.Choice
+import dev.gearturner.sparklauncher.core.design.SparkChoiceDialog
+import dev.gearturner.sparklauncher.core.design.SparkSurface
 import androidx.compose.material3.FilledTonalButton
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -23,15 +27,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,8 +81,6 @@ import dev.gearturner.sparklauncher.core.model.SUBGRID
 import dev.gearturner.sparklauncher.core.model.Span
 import dev.gearturner.sparklauncher.core.theme.SparkTheme
 import dev.gearturner.sparklauncher.core.ui.AppChoiceIcon
-import dev.gearturner.sparklauncher.core.ui.Choice
-import dev.gearturner.sparklauncher.core.ui.ChoiceDialog
 import dev.gearturner.sparklauncher.core.ui.LocalIconRepository
 import dev.gearturner.sparklauncher.feature.widgets.WidgetHostManager
 import dev.gearturner.sparklauncher.feature.widgets.WidgetPreview
@@ -216,7 +216,7 @@ class AddItemActivity : ComponentActivity() {
             Box(
                 modifier = Modifier
                     .size(ICON_PLATE)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge),
                 contentAlignment = Alignment.Center,
             ) {
                 if (icon != null) Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(56.dp))
@@ -237,7 +237,7 @@ class AddItemActivity : ComponentActivity() {
             Box(
                 modifier = Modifier
                     .heightIn(max = 200.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
                     .padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -263,14 +263,15 @@ class AddItemActivity : ComponentActivity() {
             SparkTheme {
                 val scrimFraction by animateFloatAsState(
                     targetValue = if (scrimShown) 1f else 0f,
-                    animationSpec = tween(if (scrimShown) SCRIM_FADE_IN_MS else SCRIM_FADE_OUT_MS),
+                    animationSpec = if (scrimShown) MaterialTheme.motionScheme.defaultEffectsSpec() else MaterialTheme.motionScheme.fastEffectsSpec(),
                     label = "add_sheet_scrim",
                 )
                 val scrim = BottomSheetDefaults.ScrimColor
                 ModalBottomSheet(
                     // a swipe, back press or tap outside has already hidden the sheet and its dim
                     onDismissRequest = ::finish,
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    // the sheet opens straight to full height; a half open stop would only hide the add button
+                    sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
                     scrimColor = scrim.copy(alpha = scrim.alpha * scrimFraction),
                 ) {
                     Column(
@@ -398,7 +399,8 @@ class AddItemActivity : ComponentActivity() {
                     var owner by remember { mutableStateOf<AppInfo?>(null) }
                     val chosen = owner
                     if (chosen == null) {
-                        ChoiceDialog(
+                        SparkChoiceDialog(
+                            surface = SparkSurface.Launcher,
                             title = stringResource(R.string.add_shortcut_swipe_pick_app),
                             choices = installed.map { app -> Choice(app, app.label, leading = { AppChoiceIcon(app.key) }) },
                             selected = null,
@@ -406,7 +408,8 @@ class AddItemActivity : ComponentActivity() {
                             onDismiss = ::finish,
                         )
                     } else {
-                        ChoiceDialog(
+                        SparkChoiceDialog(
+                            surface = SparkSurface.Launcher,
                             title = stringResource(R.string.add_shortcut_swipe_pick_direction, chosen.label),
                             choices = listOf(
                                 Choice(SwipeDirection.UP, stringResource(R.string.add_shortcut_swipe_up)),
@@ -510,7 +513,7 @@ class AddItemActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "AddItemActivity"
-        const val SCRIM_FADE_IN_MS = 200
+        // the fast effects spring the dim fades out on has settled well within this
         const val SCRIM_FADE_OUT_MS = 150
         // a little past the system's task open slide
         const val SCRIM_FALLBACK_MS = 600L

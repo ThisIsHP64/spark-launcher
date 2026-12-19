@@ -34,10 +34,12 @@ private const val LABEL_BAR_DP = 6f
 private const val DRAWER_LABEL_DP = 20f
 private const val DRAWER_CELL_PADDING_DP = 8f
 private const val DRAWER_SIDE_PADDING_DP = 8f
-private const val STATUS_BAR_DP = 24f
-private const val SEARCH_BAR_DP = 48f
-private const val SEARCH_GAP_DP = 12f
-private const val SCREEN_CORNER_DP = 24f
+// the drawer as a sheet, the way it looks while it is pulled up or on a large screen: its search
+// bar is inset the same distance from the sheet's top and sides, and again from what follows it
+private const val SEARCH_BAR_DP = 56f
+private const val SEARCH_INSET_DP = 16f
+// the drawer sheet's own rounding, concentric with the pill search bar inside it
+private const val SCREEN_CORNER_DP = SEARCH_BAR_DP / 2f + SEARCH_INSET_DP
 // sized like the drawer's personal and work toggle so the sketch keeps its proportions
 private const val TABS_DP = 48f
 private const val TABS_GAP_DP = 8f
@@ -65,7 +67,7 @@ private fun PreviewPhone(description: String, draw: DrawScope.(screenWidthDp: Fl
                 .aspectRatio(aspect)
                 .semantics { contentDescription = description },
         ) {
-            // scaled like everything inside it, so the pill search bar stays clear of the corners
+            // scaled like everything inside it, so the pill search bar nests in the corners
             drawRoundRect(frame, cornerRadius = CornerRadius(SCREEN_CORNER_DP * size.width / screenWidthDp.coerceAtLeast(1f)))
             draw(screenWidthDp)
         }
@@ -154,20 +156,20 @@ internal fun DrawerPreview(columns: Int, iconScale: Float, showLabels: Boolean, 
             drawRoundRect(sheet, topLeft = Offset(sheetLeft, 0f), size = Size(sheetWidth, size.height), cornerRadius = CornerRadius(SCREEN_CORNER_DP * unit))
         }
         val side = DRAWER_SIDE_PADDING_DP * unit
-        val barTop = STATUS_BAR_DP * unit
+        val inset = SEARCH_INSET_DP * unit
         val barHeight = SEARCH_BAR_DP * unit
         drawRoundRect(
             searchBar,
-            topLeft = Offset(sheetLeft + side * 2f, barTop),
-            size = Size(sheetWidth - side * 4f, barHeight),
+            topLeft = Offset(sheetLeft + inset, inset),
+            size = Size(sheetWidth - inset * 2f, barHeight),
             cornerRadius = CornerRadius(barHeight / 2f),
         )
-        var gridTop = barTop + barHeight + SEARCH_GAP_DP * unit
+        var gridTop = inset + barHeight + inset
         if (showTabs) {
             // the personal tab is drawn selected, as the drawer always opens on it
-            val tabsLeft = sheetLeft + side * 2f
+            val tabsLeft = sheetLeft + inset
             val gap = TABS_GAP_DP * unit
-            val tabWidth = (sheetWidth - side * 4f - gap) / 2f
+            val tabWidth = (sheetWidth - inset * 2f - gap) / 2f
             val tabHeight = TABS_DP * unit
             val corner = CornerRadius(TABS_CORNER_DP * unit)
             drawRoundRect(activeTab, topLeft = Offset(tabsLeft, gridTop), size = Size(tabWidth, tabHeight), cornerRadius = corner)

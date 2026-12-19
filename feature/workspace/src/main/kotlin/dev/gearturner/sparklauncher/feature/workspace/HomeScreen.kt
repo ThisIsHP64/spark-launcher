@@ -1,5 +1,7 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.gearturner.sparklauncher.core.model.DropTarget
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.gearturner.sparklauncher.core.ui.MenuAction
@@ -94,6 +96,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val dragController = LocalDragController.current
+    val haptics = LocalHapticFeedback.current
     val session = dragController?.session
     // a drop onto the empty page past the last one: the page only exists once the item is written, which
     // for a widget waits on system prompts, so the pager keeps it until then instead of snapping back
@@ -192,6 +195,8 @@ fun HomeScreen(
             val newPage = ((zone as? DropZone.Cell)?.target as? DropTarget.Desktop)?.page?.takeIf { it >= state.pages.size }
             landingSettled = false
             landingPage = newPage
+            val feel = dropFeedback(zone, placed = ended.payload is DragPayload.Existing, widget = ended.payload is DragPayload.NewWidget)
+            haptics.performHapticFeedback(if (feel == DropFeedback.Confirm) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             handleDrop(zone, ended.payload, viewModel, binder) {
                 if (newPage != null) landingSettled = true
                 onSettled()
@@ -238,8 +243,14 @@ fun HomeScreen(
     // only a live drag updates it; once released the controller keeps it until the drop settles
     LaunchedEffect(dragController) {
         val controller = dragController ?: return@LaunchedEffect
+        var wasOver = false
         snapshotFlow { controller.session?.let { hovered == DropZone.Remove || hovered == DropZone.Uninstall } }
-            .collect { over -> if (over != null) controller.overDropTarget = over }
+            .collect { over ->
+                if (over != null) controller.overDropTarget = over
+                // a tick as the item crosses onto a tile, so letting go there is felt as a choice
+                if (over == true && !wasOver) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                wasOver = over == true
+            }
     }
     // holding an app over a folder opens it, so the app can be placed exactly where it should go
     LaunchedEffect(dragController) {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -215,7 +214,7 @@ fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifie
             Box(
                 modifier = lifted.background(
                     MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-                    RoundedCornerShape(24.dp),
+                    MaterialTheme.shapes.largeIncreased,
                 ),
             )
         }

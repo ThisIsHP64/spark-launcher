@@ -1,8 +1,9 @@
 package dev.gearturner.sparklauncher.feature.widgets
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import dev.gearturner.sparklauncher.core.design.SparkSearchField
+import androidx.compose.material3.MotionScheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,25 +37,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -63,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -79,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.gearturner.sparklauncher.core.design.LauncherTokens
 import dev.gearturner.sparklauncher.core.model.Span
 import dev.gearturner.sparklauncher.core.model.defaultSpan
 import dev.gearturner.sparklauncher.core.ui.DragController
@@ -99,12 +92,9 @@ private val HeaderGap = 8.dp
 /** the rounding of the sheet's top corners while it slides, and always when it is narrower than the screen */
 private val SheetCorner = 28.dp
 
-// material's emphasized pair: the sheet arrives fast and settles gently, then leaves by easing in and
-// speeding off the bottom edge. exits run shorter than entrances so dismissing never feels sluggish
-private val OpenEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private const val OPEN_DURATION_MS = 400
-private val CloseEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-private const val CLOSE_DURATION_MS = 200
+// the standard scheme for this one surface, as material allows: its springs barely overshoot, so the
+// sheet never lifts back into view as it closes the way the expressive springs would
+private val SheetMotion = MotionScheme.standard()
 
 /**
  * lists every widget by app. tapping one adds it to the first free spot; long pressing and
@@ -115,25 +105,26 @@ private const val CLOSE_DURATION_MS = 200
 fun WidgetPicker(
     viewModel: WidgetPickerViewModel,
     controller: WidgetPickerController,
+    blurBehind: Boolean,
     onAdd: (WidgetProvider, Span) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dragController = LocalDragController.current
     val draggingFromPicker = dragController?.session?.origin == DragOrigin.WidgetPicker
-    // the sheet slides up from the bottom on open and back down on close. tweens rather than springs,
-    // since a spring overshoots its target and lifts the sheet back into view as it closes
-    val progress = remember { Animatable(0f) }
+    // the sheet slides up from the bottom on open and back down on close, faster on the way out so
+    // dismissing never feels sluggish
+    val progress = controller.progress
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(controller.isOpen) {
         if (controller.isOpen) {
-            progress.animateTo(1f, tween(OPEN_DURATION_MS, easing = OpenEasing))
+            progress.animateTo(1f, SheetMotion.defaultSpatialSpec())
         } else {
             // every way out closes the picker first, including lifting a widget onto home, so the
             // search keyboard goes with it instead of covering the grid the widget is dropped on
             focusManager.clearFocus(force = true)
             keyboard?.hide()
-            progress.animateTo(0f, tween(CLOSE_DURATION_MS, easing = CloseEasing))
+            progress.animateTo(0f, SheetMotion.fastSpatialSpec())
         }
     }
     // a widget lifted out of the picker closes it at once, so the sheet never slides past the drag
@@ -164,9 +155,12 @@ fun WidgetPicker(
     }
     val corner = with(LocalDensity.current) { SheetCorner.toPx() }
     val screenCorners = rememberScreenCorners()
-    // a surface sets the theme's text color and swallows touches, so nothing behind it reacts
+    // a surface sets the theme's text color and swallows touches, so nothing behind it reacts. it
+    // shares the drawer's material: a see through tint over the blurred wallpaper and home, and
+    // solid when the system is not blurring anything behind it
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = LauncherTokens.drawerSheetColor(blurBehind),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .align(Alignment.TopCenter)
             // a narrow sheet floats over home rather than replacing it, so it stops below the status bar
@@ -176,7 +170,7 @@ fun WidgetPicker(
             .widthIn(max = LargeSheetMaxWidth)
             .fillMaxSize()
             .graphicsLayer {
-                translationY = (1f - progress.value) * size.height
+                translationY = (1f - progress.value.coerceIn(0f, 1f)) * size.height
                 alpha = if (draggingFromPicker) 0f else 1f
                 shape = sheetTopShape(narrow, corner, screenCorners, translationY)
                 clip = true
@@ -200,21 +194,10 @@ fun WidgetPicker(
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.widget_picker_close))
             }
         }
-        TextField(
+        SparkSearchField(
             state = search,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            placeholder = { Text(stringResource(R.string.widget_picker_search)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            shape = CircleShape,
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            placeholder = stringResource(R.string.widget_picker_search),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         )
         if (groups.isEmpty() && creators.isEmpty()) {
             Text(
@@ -297,7 +280,7 @@ private fun WidgetCard(
     Column(
         modifier = Modifier
             .width(PreviewBox + 16.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.largeIncreased)
             .onGloballyPositioned { coordinates = it }
             .iconGestures(
                 coordinates = { coordinates },
@@ -358,7 +341,7 @@ private fun CreateWidgetCard(
     Surface(
         onClick = { onAdd(provider, pickerSpan(provider, controller)) },
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.largeIncreased,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)

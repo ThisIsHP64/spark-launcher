@@ -22,6 +22,24 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MenuItemColors
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import dev.gearturner.sparklauncher.core.design.MenuActions
+import dev.gearturner.sparklauncher.core.design.MenuColors
+import dev.gearturner.sparklauncher.core.design.MenuDestructive
+import dev.gearturner.sparklauncher.core.design.MenuRowGap
+import dev.gearturner.sparklauncher.core.design.MenuRowHeight
+import dev.gearturner.sparklauncher.core.design.groupShapes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import dev.gearturner.sparklauncher.core.design.SparkTokens
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -151,15 +169,100 @@ internal data class MenuModel(
 @Composable
 internal fun MenuItems(model: MenuModel) {
     val groups = model.groups
+    val style = rememberMenuStyle()
     groups.forEachIndexed { groupIndex, entries ->
-        if (groupIndex > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-        DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
+        if (groupIndex > 0) Spacer(Modifier.height(if (style.tiled) TiledGroupSpacing else MenuDefaults.GroupSpacing))
+        // tiled rows each carry their own fill, so the group around them is only a frame
+        DropdownMenuGroup(
+            shapes = MenuDefaults.groupShape(groupIndex, groups.size),
+            containerColor = if (style.tiled) Color.Transparent else style.container,
+            tonalElevation = if (style.tiled) 0.dp else MenuDefaults.TonalElevation,
+            shadowElevation = if (style.tiled) 0.dp else MenuDefaults.ShadowElevation,
+            contentPadding = if (style.tiled) PaddingValues(0.dp) else MenuDefaults.DropdownMenuGroupContentPadding,
+        ) {
+            if (style.iconRow && entries.isEveryday()) {
+                ActionIconRow(entries.map { (it as MenuEntry.Action).action }, model.onDismiss)
+                return@DropdownMenuGroup
+            }
             entries.forEachIndexed { index, entry ->
-                val shape = MenuDefaults.itemShape(index, entries.size).shape
+                if (style.tiled && index > 0) Spacer(Modifier.height(SparkTokens.SegmentGap))
+                // settings' segment corners: the group's own at its ends, small where rows meet
+                val shape = if (style.tiled) groupShapes(index, entries.size, SparkTokens.OuterCorner).shape else MenuDefaults.itemShape(index, entries.size).shape
                 when (entry) {
-                    is MenuEntry.Shortcut -> ShortcutItem(entry.shortcut, shape, model.owner, model.onDismiss, model.onShortcutClick, model.onPinShortcut)
-                    is MenuEntry.Action -> ActionItem(entry.action, shape, model.onDismiss)
+                    is MenuEntry.Shortcut -> ShortcutItem(entry.shortcut, shape, style, model.owner, model.onDismiss, model.onShortcutClick, model.onPinShortcut)
+                    is MenuEntry.Action -> ActionItem(entry.action, shape, style, model.onDismiss)
                 }
+            }
+        }
+    }
+}
+
+/** the menu values from the design choices in effect, resolved once per menu */
+@Immutable
+internal class MenuStyle(
+    val container: Color,
+    val items: MenuItemColors,
+    val destructive: MenuItemColors,
+    val rowHeight: Dp,
+    val iconRow: Boolean,
+    val tiled: Boolean,
+) {
+    /** the fill a row draws under itself; only tiled rows have one, joined rows show their group's */
+    fun rowFill(shape: Shape): Modifier = if (tiled) Modifier.background(container, shape) else Modifier
+}
+
+@Composable
+private fun rememberMenuStyle(): MenuStyle {
+    val choices = SparkTokens.Choices
+    val vibrant = choices.menuColors == MenuColors.Vibrant
+    val container = when (choices.menuColors) {
+        MenuColors.Standard -> MenuDefaults.groupStandardContainerColor
+        MenuColors.Vibrant -> MenuDefaults.groupVibrantContainerColor
+        MenuColors.Lifted -> SparkTokens.RowColor
+    }
+    val items = if (vibrant) MenuDefaults.itemVibrantColors() else MenuDefaults.itemColors()
+    val destructive = when (choices.menuDestructive) {
+        MenuDestructive.Plain -> items
+        MenuDestructive.ErrorColor -> {
+            val error = MaterialTheme.colorScheme.error
+            if (vibrant) MenuDefaults.itemVibrantColors(textColor = error, leadingIconColor = error) else MenuDefaults.itemColors(textColor = error, leadingIconColor = error)
+        }
+    }
+    val rowHeight = when (choices.menuRowHeight) {
+        MenuRowHeight.Standard -> MenuRowStandard
+        MenuRowHeight.Tall -> MenuRowTall
+    }
+    return MenuStyle(
+        container = container,
+        items = items,
+        destructive = destructive,
+        rowHeight = rowHeight,
+        iconRow = choices.menuActions == MenuActions.IconRow,
+        tiled = choices.menuRowGap == MenuRowGap.Gap,
+    )
+}
+
+/** true for the group of everyday actions, the one an icon row can stand in for */
+private fun List<MenuEntry>.isEveryday(): Boolean =
+    all { it is MenuEntry.Action && it.action.group == MenuGroup.Primary }
+
+/**
+ * everyday actions as one row of icon buttons, as the pixel launcher shows app info and widgets.
+ * the icons alone carry no words, so each button names its action for talkback.
+ */
+@Composable
+private fun ActionIconRow(actions: List<MenuAction>, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        actions.forEach { action ->
+            IconButton(onClick = {
+                onDismiss()
+                action.onClick()
+            }) {
+                Icon(action.icon, contentDescription = action.label)
             }
         }
     }
@@ -208,6 +311,7 @@ private fun HostedItemMenu(
 private fun ShortcutItem(
     shortcut: AppShortcut,
     shape: Shape,
+    style: MenuStyle,
     owner: AppKey?,
     onDismiss: () -> Unit,
     onClick: (AppShortcut) -> Unit,
@@ -222,6 +326,8 @@ private fun ShortcutItem(
         },
         text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         shape = shape,
+        modifier = style.rowFill(shape).heightIn(min = style.rowHeight),
+        colors = style.items,
         enabled = shortcut.isEnabled,
         leadingIcon = {
             if (icon != null) Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(MenuIconSize))
@@ -240,13 +346,8 @@ private fun ShortcutItem(
 }
 
 @Composable
-private fun ActionItem(action: MenuAction, shape: Shape, onDismiss: () -> Unit) {
-    val colors = if (action.group == MenuGroup.Destructive) {
-        val error = MaterialTheme.colorScheme.error
-        MenuDefaults.itemColors(textColor = error, leadingIconColor = error)
-    } else {
-        MenuDefaults.itemColors()
-    }
+private fun ActionItem(action: MenuAction, shape: Shape, style: MenuStyle, onDismiss: () -> Unit) {
+    val colors = if (action.group == MenuGroup.Destructive) style.destructive else style.items
     DropdownMenuItem(
         onClick = {
             onDismiss()
@@ -254,12 +355,18 @@ private fun ActionItem(action: MenuAction, shape: Shape, onDismiss: () -> Unit) 
         },
         text = { Text(action.label) },
         shape = shape,
+        modifier = style.rowFill(shape).heightIn(min = style.rowHeight),
         leadingIcon = { Icon(action.icon, contentDescription = null) },
         colors = colors,
     )
 }
 
 private val MenuIconSize = 24.dp
+private val MenuRowStandard = 48.dp
+private val MenuRowTall = 56.dp
+
+// tiled rows sit 2dp apart, so groups need a wider gap to still read as groups
+private val TiledGroupSpacing = 8.dp
 private val MenuMargin = 8.dp
 private val MenuGap = 4.dp
 
