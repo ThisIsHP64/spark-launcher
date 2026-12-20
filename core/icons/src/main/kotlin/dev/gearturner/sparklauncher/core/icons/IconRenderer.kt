@@ -42,7 +42,9 @@ internal object IconRenderer {
 
     /**
      * draws a palette tinted glyph on a palette colored plate. the app's own monochrome layer is
-     * used when it has one; otherwise, if allowed, a glyph is extracted from the icon itself.
+     * used when it has one; otherwise, if allowed, a flat colored foreground layer stands in for
+     * it, and failing that a glyph is extracted from the icon itself, or from its foreground alone
+     * when that layer paints its own tile.
      * returns false to fall back to the full color icon, which is also what happens when no
      * convincing glyph can be found.
      */
@@ -61,11 +63,21 @@ internal object IconRenderer {
             return true
         }
         if (!style.themedFallback) return false
+        val foregroundLayer = adaptive?.foreground?.let { renderLayer(it, sizePx) }
+        // a flat colored foreground is the logo already cut out, sitting where a monochrome layer would
+        val flatGlyph = foregroundLayer?.let(GlyphExtractor::foregroundGlyph)
+        if (flatGlyph != null) {
+            canvas.drawColor(style.themedBackground)
+            canvas.drawBitmap(flatGlyph, 0f, 0f, tint)
+            return true
+        }
         val composite = renderComposite(drawable, sizePx)
-        val glyph = GlyphExtractor.extract(composite)
+        // a foreground with its own tile hides the background, which would only add an outline where it peeks out
+        val tiled = foregroundLayer?.takeIf(GlyphExtractor::ownsTile)
+        val glyph = tiled?.let(GlyphExtractor::extract) ?: GlyphExtractor.extract(composite)
         if (glyph == null) {
             // full picture icons have no logo to lift out, so the whole picture is recolored instead
-            val duotone = GlyphExtractor.duotone(composite, style.themedBackground, style.themedForeground) ?: return false
+            val duotone = GlyphExtractor.duotone(tiled ?: composite, style.themedBackground, style.themedForeground) ?: return false
             canvas.drawBitmap(duotone, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
             return true
         }
@@ -75,6 +87,14 @@ internal object IconRenderer {
         val offset = (sizePx - inner) / 2f
         canvas.drawBitmap(glyph, null, RectF(offset, offset, offset + inner, offset + inner), tint)
         return true
+    }
+
+    /** one adaptive layer alone, placed as it is in the full icon */
+    private fun renderLayer(layer: Drawable, sizePx: Int): Bitmap {
+        val bitmap = createBitmap(sizePx, sizePx)
+        layer.bounds = adaptiveBounds(sizePx)
+        layer.draw(Canvas(bitmap))
+        return bitmap
     }
 
     /** the icon as the user would normally see it, unmasked, for glyph extraction */

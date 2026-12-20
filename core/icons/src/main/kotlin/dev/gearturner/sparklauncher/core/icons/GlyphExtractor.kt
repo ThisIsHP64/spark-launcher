@@ -9,8 +9,12 @@ import kotlin.math.sqrt
  * from a ring just inside its edge, and pixels that clearly differ from it become the glyph:
  * white text on a yellow tile, or bright shapes on a dark backdrop. icons drawn straight onto a
  * transparent canvas, like a lone handset, have no tile to estimate, so their opaque shape is the
- * glyph unless something inside it clearly contrasts with its fill. icons with no distinct logo
- * yield nothing from [extract], and [duotone] recolors them as a whole instead.
+ * glyph unless something inside it clearly contrasts with its fill. icons with no distinct logo,
+ * or whose logo is glowing or shaded art, yield nothing from [extract], and [duotone] recolors
+ * them as a whole instead. an adaptive icon
+ * whose foreground layer is a single flat color is read from that layer first by [foregroundGlyph],
+ * since its logo is already separated from a background the ring estimate could misjudge, and a
+ * foreground that paints its own tile is read alone when [ownsTile] says so.
  */
 internal object GlyphExtractor {
 
@@ -49,6 +53,7 @@ internal object GlyphExtractor {
         val bgB = Color.blue(background)
 
         val out = IntArray(pixels.size)
+        val strengths = FloatArray(pixels.size)
         var coverage = 0f
         var visible = 0
         var strong = 0
@@ -65,6 +70,7 @@ internal object GlyphExtractor {
             val strength = ((distance - LOW) / (HIGH - LOW)).coerceIn(0f, 1f) * (a / 255f)
             if (strength > 0f) {
                 out[i] = Color.argb((strength * 255).toInt(), 255, 255, 255)
+                strengths[i] = strength
                 coverage += strength
             }
         }
@@ -73,12 +79,76 @@ internal object GlyphExtractor {
         if (cutout && strong < visible * MIN_COVERAGE) return silhouette(pixels, width, height)
         val ratio = coverage / visible
         if (ratio < MIN_COVERAGE || ratio > MAX_COVERAGE) return null
+        // glowing or shaded art lifts out as a blotchy fill, and reads better recolored whole by [duotone]
+        if (isSoftArt(strengths, width, height)) return null
         return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * true when much of a glyph sits in wide areas of half strength that fade from pixel to pixel,
+     * the mark of glows and glassy shading. a flat logo is only half strength along its smoothed
+     * edge, a pixel or so wide, and a flat pale tile, like translate's, is half strength but even
+     * throughout; only a fading area whose whole neighborhood is half strength belongs to artwork.
+     */
+    private fun isSoftArt(strengths: FloatArray, width: Int, height: Int): Boolean {
+        var touched = 0
+        var fading = 0
+        for (i in strengths.indices) if (strengths[i] > 0f) touched++
+        if (touched == 0) return false
+        for (y in 1 until height - 1) {
+            for (x in 1 until width - 1) {
+                if (isHalf(strengths[y * width + x]) && fadesAround(strengths, width, x, y)) fading++
+            }
+        }
+        return fading > touched * SOFT_ART_SHARE
+    }
+
+    /** true when the whole neighborhood is half strength and its strengths spread past [FADE_SPREAD] */
+    private fun fadesAround(strengths: FloatArray, width: Int, x: Int, y: Int): Boolean {
+        var low = 1f
+        var high = 0f
+        for (dy in -1..1) {
+            for (dx in -1..1) {
+                val strength = strengths[(y + dy) * width + x + dx]
+                if (!isHalf(strength)) return false
+                if (strength < low) low = strength
+                if (strength > high) high = strength
+            }
+        }
+        return high - low > FADE_SPREAD
+    }
+
+    private fun isHalf(strength: Float): Boolean = strength > HALF_LOW && strength < HALF_HIGH
+
+    /**
+     * the shape of an adaptive icon's foreground layer as a white mask, when everything solid on it
+     * is one color, like a white logo over a gradient background. null when the layer holds
+     * artwork in several colors, is empty, or covers too much of the icon to read as a glyph.
+     */
+    fun foregroundGlyph(layer: Bitmap): Bitmap? {
+        val width = layer.width
+        val height = layer.height
+        val pixels = IntArray(width * height)
+        layer.getPixels(pixels, 0, width, 0, 0, width, height)
+        val fill = dominantColor(pixels) ?: return null
+        var solid = 0
+        var matching = 0
+        for (p in pixels) {
+            if (Color.alpha(p) < OPAQUE_ENOUGH) continue
+            solid++
+            val dr = (Color.red(p) - Color.red(fill)).toFloat()
+            val dg = (Color.green(p) - Color.green(fill)).toFloat()
+            val db = (Color.blue(p) - Color.blue(fill)).toFloat()
+            if (sqrt(dr * dr + dg * dg + db * db) < LOW) matching++
+        }
+        if (matching < solid * SINGLE_COLOR_SHARE) return null
+        return silhouette(pixels, width, height)
     }
 
     /** the icon's opaque shape as a white mask, or null when it is too faint or too large to be a glyph */
     private fun silhouette(pixels: IntArray, width: Int, height: Int): Bitmap? {
         val out = IntArray(pixels.size)
+        val strengths = FloatArray(pixels.size)
         var coverage = 0f
         for (i in pixels.indices) {
             val alpha = Color.alpha(pixels[i])
@@ -154,6 +224,25 @@ internal object GlyphExtractor {
         return Color.rgb(reds.median(), greens.median(), blues.median())
     }
 
+    /**
+     * true when a foreground layer paints its own solid tile across the visible icon, so the
+     * background layer only shows where the tile falls short of the edge. reading the glyph from
+     * such a layer alone keeps that sliver of background from turning into an outline.
+     */
+    fun ownsTile(layer: Bitmap): Boolean {
+        val width = layer.width
+        val height = layer.height
+        val pixels = IntArray(width * height)
+        layer.getPixels(pixels, 0, width, 0, 0, width, height)
+        var total = 0
+        var opaque = 0
+        val walked = walkRing(pixels, width, height) { p ->
+            total++
+            if (Color.alpha(p) >= OPAQUE_ENOUGH) opaque++
+        }
+        return walked && opaque >= total * OWN_TILE_RING
+    }
+
     /** true when most of the edge ring is transparent, meaning the icon is a bare shape with no tile behind it */
     private fun isCutout(pixels: IntArray, width: Int, height: Int): Boolean {
         var total = 0
@@ -216,6 +305,19 @@ internal object GlyphExtractor {
     }
 
     private const val OPAQUE_ENOUGH = 200
+
+    // a few stray pixels of another color, such as a soft edge baked into the art, still count as one color
+    private const val SINGLE_COLOR_SHARE = 0.95f
+
+    // a tile may have a logo crossing the ring here and there, but must otherwise close it all the way around
+    private const val OWN_TILE_RING = 0.9f
+
+    // fading soft areas measured 0% on flat logos, 4 to 6% on translate's pale tile, and 17 to 18% on lmsa's glow
+    private const val SOFT_ART_SHARE = 0.10f
+    // the spread of strengths across a neighborhood beyond which it fades rather than sits flat
+    private const val FADE_SPREAD = 0.04f
+    private const val HALF_LOW = 0.15f
+    private const val HALF_HIGH = 0.85f
     private const val COLOR_LEVELS = 256
 
     // below this brightness spread a duotone would be a flat plate, so the original is kept

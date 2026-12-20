@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -126,5 +129,100 @@ class GlyphExtractorTest {
         assertNotNull(glyph)
         assertTrue(Color.alpha(glyph!!.getPixel(50, 50)) > 200)
         assertTrue(Color.alpha(glyph.getPixel(10, 10)) < 10)
+    }
+
+    // a foreground layer is drawn on transparency, with the background layer kept apart
+    private fun layer(draw: Canvas.() -> Unit): Bitmap =
+        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply { Canvas(this).draw() }
+
+    @Test
+    fun aWhiteLogoOnItsOwnLayerBecomesTheGlyph() {
+        // like alexa and zoom: a white mark whose gradient background lives on the other layer
+        val glyph = GlyphExtractor.foregroundGlyph(layer { block(Color.WHITE, 30f, 40f, 70f, 60f) })
+        assertNotNull(glyph)
+        assertTrue(Color.alpha(glyph!!.getPixel(50, 50)) > 200)
+        assertTrue(Color.alpha(glyph.getPixel(20, 20)) < 10)
+    }
+
+    @Test
+    fun softEdgesOnASingleColorLogoStillCount() {
+        val round = layer { drawCircle(50f, 50f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) }
+        assertNotNull(GlyphExtractor.foregroundGlyph(round))
+    }
+
+    @Test
+    fun aForegroundInSeveralColorsIsLeftToTheFullIconGuess() {
+        val art = layer {
+            block(Color.rgb(230, 40, 40), 20f, 30f, 50f, 70f)
+            block(Color.rgb(40, 90, 230), 50f, 30f, 80f, 70f)
+        }
+        assertNull(GlyphExtractor.foregroundGlyph(art))
+    }
+
+    @Test
+    fun anEmptyForegroundHasNoGlyph() {
+        assertNull(GlyphExtractor.foregroundGlyph(layer {}))
+    }
+
+    @Test
+    fun aForegroundThatFillsTheIconIsNotAGlyph() {
+        assertNull(GlyphExtractor.foregroundGlyph(layer { drawColor(Color.WHITE) }))
+    }
+
+    @Test
+    fun aForegroundWithItsOwnTileIsReadAlone() {
+        // like mint: a green tile with a white mark that stops just short of the edge, over a bright background layer
+        val tiled = layer {
+            block(Color.rgb(142, 185, 151), 2f, 2f, 98f, 98f)
+            block(Color.WHITE, 35f, 35f, 65f, 65f)
+        }
+        assertTrue(GlyphExtractor.ownsTile(tiled))
+        val glyph = GlyphExtractor.extract(tiled)
+        assertNotNull(glyph)
+        assertTrue(Color.alpha(glyph!!.getPixel(50, 50)) > 200)
+        // the sliver where the background layer would show is transparent here, so it adds no outline
+        assertTrue(Color.alpha(glyph.getPixel(1, 50)) < 10)
+    }
+
+    @Test
+    fun aLogoOnTransparencyDoesNotOwnATile() {
+        assertFalse(GlyphExtractor.ownsTile(layer { block(Color.WHITE, 30f, 40f, 70f, 60f) }))
+    }
+
+    @Test
+    fun aGlowingShapeIsRecoloredWholeInsteadOfLifted() {
+        // like lmsa: a light glow fading into a dark tile, which would lift out as a blotchy fill
+        val tile = Color.rgb(30, 35, 50)
+        val glow = icon(tile) {
+            val shader = RadialGradient(50f, 50f, 28f, Color.rgb(230, 230, 255), tile, Shader.TileMode.CLAMP)
+            drawCircle(50f, 50f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
+        }
+        assertNull(GlyphExtractor.extract(glow))
+        assertNotNull(GlyphExtractor.duotone(glow, Color.BLACK, Color.WHITE))
+    }
+
+    @Test
+    fun aThinLineLogoIsStillLifted() {
+        // a flat logo is only half strength along its smoothed edges, however thin its lines
+        val rings = icon(Color.rgb(30, 90, 200)) {
+            val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+            }
+            drawCircle(50f, 50f, 14f, pen)
+            drawCircle(50f, 50f, 24f, pen)
+        }
+        assertNotNull(GlyphExtractor.extract(rings))
+    }
+
+    @Test
+    fun aFlatPaleTileBesideASolidOneIsStillLifted() {
+        // like translate: a pale tile lifts at half strength, but evenly, so it is a logo and not a glow
+        val tiles = icon(Color.WHITE) {
+            block(Color.rgb(50, 130, 250), 25f, 30f, 52f, 65f)
+            block(Color.rgb(187, 222, 251), 48f, 38f, 75f, 72f)
+        }
+        assertNotNull(GlyphExtractor.extract(tiles))
     }
 }
