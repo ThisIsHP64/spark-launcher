@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.gearturner.sparklauncher"
-        versionCode = 11
+        versionCode = 12
         versionName = "2.0"
     }
 
