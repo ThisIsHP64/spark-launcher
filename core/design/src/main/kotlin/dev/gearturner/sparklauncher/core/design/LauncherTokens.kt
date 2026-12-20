@@ -10,7 +10,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.materialkolor.hct.Hct
 
 /**
@@ -48,10 +50,16 @@ object LauncherTokens {
     val DrawerHeadingGap: Dp = 8.dp
 
     /** a notification count badge is never shorter than this, so its number stays readable on small icons */
-    val NotificationCountMinHeight: Dp = 16.dp
+    val NotificationCountMinHeight: Dp = 20.dp
 
     /** the room either side of a count's number inside its pill */
-    val NotificationCountPadding: Dp = 4.dp
+    val NotificationCountPadding: Dp = 5.dp
+
+    /**
+     * a count's number, larger than labelSmall's 11sp so it reads at a glance on the icon; the pill
+     * keeps labelSmall's line height, which this fits inside
+     */
+    val NotificationCountTextSize: TextUnit = 13.sp
 
     /**
      * how long a long press menu waits for its app's shortcuts before opening without them. waiting

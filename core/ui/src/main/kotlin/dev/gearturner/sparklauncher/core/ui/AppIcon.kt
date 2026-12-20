@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -388,7 +389,7 @@ internal class DotBadge(val text: String?, private val iconSizePx: Float, privat
 private fun rememberDotBadge(iconSize: Dp, count: Int?): DotBadge {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelSmall
+    val style = countTextStyle()
     val text = count?.let(::notificationCountText)
     return remember(text, iconSize, density, style) {
         val measured = text?.let { measurer.measure(it, style, maxLines = 1) }
@@ -410,6 +411,10 @@ internal fun notificationCountText(count: Int, locale: Locale = Locale.getDefaul
     val format = NumberFormat.getIntegerInstance(locale)
     return if (count > MAX_SHOWN_COUNT) format.format(MAX_SHOWN_COUNT) + "+" else format.format(count)
 }
+
+/** a badge's number, measured and drawn in the same style so the pill fits it exactly */
+@Composable
+private fun countTextStyle(): TextStyle = MaterialTheme.typography.labelSmall.copy(fontSize = LauncherTokens.NotificationCountTextSize)
 
 /** black or white, whichever reads better on the badge's color, like the pixel's number badges */
 internal fun countTextColor(badge: Color): Color = if (badge.luminance() > COUNT_TEXT_LUMINANCE_SPLIT) Color.Black else Color.White
@@ -443,7 +448,7 @@ private fun NotificationDot(color: Color?, badge: DotBadge, modifier: Modifier) 
             badge.text?.let { count ->
                 Text(
                     text = count,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = countTextStyle(),
                     color = countTextColor(lastColor),
                     maxLines = 1,
                 )
