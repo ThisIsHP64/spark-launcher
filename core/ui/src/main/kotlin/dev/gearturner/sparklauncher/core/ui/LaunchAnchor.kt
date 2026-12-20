@@ -7,6 +7,7 @@ import android.os.Build
 import android.view.View
 import android.window.SplashScreen
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,14 @@ class LaunchAnchor internal constructor(private val view: View) {
      * so the label stays put underneath instead of waiting for the animation to finish
      */
     var coveredByFloatingIcon by mutableStateOf(false)
+
+    /**
+     * the hole cut around the notification badge as last drawn, or null with no badge. the floating
+     * copy cuts the same hole so the real badge underneath shows through it while the app closes.
+     * it is written during drawing, so it is a plain field that never triggers recomposition.
+     */
+    var knockout: KnockoutHole? = null
+        internal set
 
     internal fun update(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
@@ -87,3 +96,36 @@ fun rememberLaunchAnchor(): LaunchAnchor {
 }
 
 fun Modifier.launchAnchor(anchor: LaunchAnchor): Modifier = onGloballyPositioned { anchor.update(it) }
+
+/**
+ * a rounded rectangle cut out of a square icon, every value a fraction of the icon's side so it can
+ * be drawn at any size, such as on the floating copy whose surface may be rounded to whole pixels
+ */
+@Immutable
+data class KnockoutHole(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val cornerRadius: Float,
+)
+
+/**
+ * where the cut around a badge goes on an icon [iconWidth] pixels square: the badge sits in the top
+ * right corner with a [gap] all around, and [progress] grows the cut out from the badge's center as
+ * the badge appears. null when there is nothing to cut.
+ */
+internal fun knockoutHole(iconWidth: Float, badgeWidth: Float, badgeHeight: Float, gap: Float, progress: Float): KnockoutHole? {
+    if (progress <= 0f || iconWidth <= 0f) return null
+    val cutWidth = (badgeWidth + gap * 2) * progress
+    val cutHeight = (badgeHeight + gap * 2) * progress
+    val centerX = iconWidth - badgeWidth / 2
+    val centerY = badgeHeight / 2
+    return KnockoutHole(
+        left = (centerX - cutWidth / 2) / iconWidth,
+        top = (centerY - cutHeight / 2) / iconWidth,
+        right = (centerX + cutWidth / 2) / iconWidth,
+        bottom = (centerY + cutHeight / 2) / iconWidth,
+        cornerRadius = cutHeight / 2 / iconWidth,
+    )
+}

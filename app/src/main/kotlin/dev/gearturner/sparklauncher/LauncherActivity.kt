@@ -168,6 +168,7 @@ class LauncherActivity : ComponentActivity() {
             activity = this,
             bounds = target.bounds,
             icon = bitmap,
+            knockout = target.anchor.knockout,
             onReady = { surface, onFinished -> contract.sendEndPosition(target.bounds, surface, onFinished) },
             onDismissed = { target.anchor.coveredByFloatingIcon = false },
         ).also { it.show() }

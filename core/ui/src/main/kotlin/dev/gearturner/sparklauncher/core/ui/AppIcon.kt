@@ -266,7 +266,7 @@ fun LauncherTile(
                 .launchAnchor(anchor)
                 // drawn ahead of the layer below, whose alpha would otherwise clip it to the icon's bounds
                 .then(if (highlighted) Modifier.topHitHalo(haloColor, haloShape, anchor, paused) else Modifier)
-                .graphicsLayer { alpha = if (anchor.hidden || anchor.coveredByFloatingIcon) 0f else if (paused) LauncherTokens.PausedAlpha else 1f },
+                .graphicsLayer { alpha = if (anchor.hidden) 0f else if (paused) LauncherTokens.PausedAlpha else 1f },
             contentAlignment = Alignment.Center,
         ) {
             // the icon is cut away around the dot so wallpaper shows through, like the pixel badge
@@ -274,22 +274,30 @@ fun LauncherTile(
             Box(
                 modifier = Modifier
                     .size(iconSize)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    // only the icon graphic hides under the floating copy while an app closes, so the
+                    // badge beside it stays up and shows through the hole the copy cuts for it
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                        alpha = if (anchor.coveredByFloatingIcon) 0f else 1f
+                    }
                     .drawWithContent {
                         drawContent()
-                        if (hole > 0f) {
-                            // cut to the badge's own shape, a circle for a dot and a pill for a count
-                            val gap = KNOCKOUT_GAP.toPx()
-                            val width = badge.widthPx(size.width)
-                            val height = badge.heightPx(size.width)
-                            val cutWidth = (width + gap * 2) * hole
-                            val cutHeight = (height + gap * 2) * hole
-                            // grows out from the badge's center, the way the dot's circle did
+                        // cut to the badge's own shape, a circle for a dot and a pill for a count,
+                        // growing out from the badge's center the way the dot's circle did
+                        val cut = knockoutHole(
+                            iconWidth = size.width,
+                            badgeWidth = badge.widthPx(size.width),
+                            badgeHeight = badge.heightPx(size.width),
+                            gap = KNOCKOUT_GAP.toPx(),
+                            progress = hole,
+                        )
+                        anchor.knockout = cut
+                        if (cut != null) {
                             drawRoundRect(
                                 color = Color.Black,
-                                topLeft = Offset(size.width - width / 2 - cutWidth / 2, height / 2 - cutHeight / 2),
-                                size = Size(cutWidth, cutHeight),
-                                cornerRadius = CornerRadius(cutHeight / 2),
+                                topLeft = Offset(cut.left * size.width, cut.top * size.width),
+                                size = Size((cut.right - cut.left) * size.width, (cut.bottom - cut.top) * size.width),
+                                cornerRadius = CornerRadius(cut.cornerRadius * size.width),
                                 blendMode = BlendMode.Clear,
                             )
                         }

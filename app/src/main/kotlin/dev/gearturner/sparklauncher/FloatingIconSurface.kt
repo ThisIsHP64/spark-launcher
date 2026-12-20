@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Handler
@@ -18,11 +19,13 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import dev.gearturner.sparklauncher.core.ui.KnockoutHole
 import kotlin.math.roundToInt
 
 /**
  * a copy of an icon in its own surface, handed to the system during the swipe home animation so
- * the closing window can crossfade into it. the real icon is hidden meanwhile so only one shows.
+ * the closing window can crossfade into it. the real icon is hidden meanwhile so only one shows,
+ * and the copy cuts the same [knockout] hole as the real icon so the badge underneath shows through.
  * it removes itself when the system reports the animation finished, or after a timeout in case
  * that message never comes.
  */
@@ -30,6 +33,7 @@ class FloatingIconSurface(
     private val activity: Activity,
     private val bounds: RectF,
     private val icon: Bitmap,
+    private val knockout: KnockoutHole?,
     private val onReady: (surface: SurfaceControl, onFinished: Message) -> Unit,
     private val onDismissed: () -> Unit,
 ) : SurfaceHolder.Callback {
@@ -45,6 +49,7 @@ class FloatingIconSurface(
     }
     private val surfaceView = SurfaceView(activity)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private var sent = false
     private var dismissed = false
 
@@ -98,6 +103,15 @@ class FloatingIconSurface(
         try {
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
             canvas.drawBitmap(icon, null, Rect(0, 0, canvas.width, canvas.height), paint)
+            knockout?.let { hole ->
+                val side = canvas.width.toFloat()
+                canvas.drawRoundRect(
+                    RectF(hole.left * side, hole.top * side, hole.right * side, hole.bottom * side),
+                    hole.cornerRadius * side,
+                    hole.cornerRadius * side,
+                    clearPaint,
+                )
+            }
         } finally {
             holder.unlockCanvasAndPost(canvas)
         }
