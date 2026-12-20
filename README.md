@@ -32,7 +32,7 @@ Spark Launcher is my take on the perfect Android launcher: fast and clean in the
 - Lock the home screen from the menu on empty space, so nothing on home or in the dock can be moved, added, removed, or resized until you unlock it. Apps, shortcuts, renaming, icons, and swipe actions keep working while it is locked
 - Per icon swipe actions: give any app icon its own swipe up and swipe down, each opening an app, one of an app's shortcuts, or a pinned shortcut such as a website. Icons without a swipe action keep the normal home swipes, so your gestures are never blocked
 - Folder swipe actions: a folder can have its own swipe up and swipe down too, set from its long press menu and picked the same way as an app icon's
-- Notification dots that follow each app's own notification settings, with an option to show how many notifications each app has, capped at 99+, and a folder's total on the folder
+- Notification dots that follow each app's own notification settings, with an option to show how many notifications each app has in a larger, easy to read badge, capped at 99+, and a folder's total on the folder
 - Apps can pin their shortcuts and widgets to your home screen, and you confirm each one first. A pinned shortcut can also be kept off the home screen and used only as a swipe action
 - A pinned shortcuts page in settings lists every shortcut apps have pinned to Spark, shows where each one is used, and lets you remove one so the app that made it can delete it
 - A starter dock built from your default phone, browser, and camera apps
@@ -60,7 +60,7 @@ Spark Launcher is my take on the perfect Android launcher: fast and clean in the
 - Material You theming from your wallpaper or a custom accent color
 - Light, dark, or system theme, with five palette styles: Tonal spot, Vibrant, Expressive, Fidelity, and Monochrome
 - Icon shapes: circle, squircle, rounded with a corner radius slider, square, and teardrop
-- Themed (monochrome) icons, with an option to generate themed icons for apps that do not ship one
+- Themed (monochrome) icons, with an option to generate themed icons for apps that do not ship one. Spark takes the logo from the app's own icon layers when it can, lifts it from the full icon otherwise, and recolors glowing or detailed artwork as a whole picture
 - Nova and ADW icon pack support, with per app icon picking from any installed pack
 - Renaming for any app or folder
 
@@ -78,7 +78,7 @@ Spark Launcher is my take on the perfect Android launcher: fast and clean in the
 ## App animations
 
 - **Opening an app** uses the system's default animation. Android ignores custom launch animations from third party launchers, so Spark does not fake one. On Android 13 and newer, Spark asks for the app's icon on its splash screen.
-- **Swiping home** shrinks the app back into its icon and crossfades into it, using the gesture handshake Pixel phones offer to third party launchers. This only works for icons on the visible home page or dock. Other apps use the system's default close animation.
+- **Swiping home** shrinks the app back into its icon and crossfades into it, using the gesture handshake Pixel phones offer to third party launchers. The icon's label and notification badge stay in place throughout. This only works for icons on the visible home page or dock. Other apps use the system's default close animation.
 
 ## Building
 
