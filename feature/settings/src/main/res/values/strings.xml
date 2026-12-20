@@ -25,7 +25,6 @@
     <string name="settings_icon_pack">Icon pack</string>
     <string name="settings_icon_pack_none">App icons</string>
     <string name="settings_icon_pack_empty">No icon packs installed. Packs made for Nova or ADW also work with Spark.</string>
-    <string name="settings_close">Close</string>
     <string name="settings_shape_circle">Circle</string>
     <string name="settings_shape_squircle">Squircle</string>
     <string name="settings_shape_rounded">Rounded</string>

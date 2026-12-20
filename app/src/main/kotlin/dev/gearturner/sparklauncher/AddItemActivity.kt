@@ -81,7 +81,7 @@ import dev.gearturner.sparklauncher.core.model.SwipeTarget
 import dev.gearturner.sparklauncher.core.model.defaultSpan
 import dev.gearturner.sparklauncher.core.model.SUBGRID
 import dev.gearturner.sparklauncher.core.model.Span
-import dev.gearturner.sparklauncher.core.theme.SparkTheme
+import dev.gearturner.sparklauncher.core.design.SparkTheme
 import dev.gearturner.sparklauncher.core.ui.AppChoiceIcon
 import dev.gearturner.sparklauncher.core.ui.LocalIconRepository
 import dev.gearturner.sparklauncher.feature.widgets.WidgetHostManager

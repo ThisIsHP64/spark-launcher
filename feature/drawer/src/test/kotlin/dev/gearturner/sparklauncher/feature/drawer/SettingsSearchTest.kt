@@ -1,4 +1,4 @@
-package dev.gearturner.sparklauncher.feature.search
+package dev.gearturner.sparklauncher.feature.drawer
 
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context

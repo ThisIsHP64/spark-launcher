@@ -1,4 +1,4 @@
-package dev.gearturner.sparklauncher.feature.search
+package dev.gearturner.sparklauncher.feature.drawer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -13,7 +13,6 @@ class FeatureConventionPlugin : Plugin<Project> {
             add("implementation", project(":core:data"))
             add("implementation", project(":core:ui"))
             add("implementation", project(":core:design"))
-            add("implementation", project(":core:theme"))
             add("implementation", libs.findLibrary("androidx-lifecycle-runtime-compose").get())
             add("implementation", libs.findLibrary("androidx-lifecycle-viewmodel-compose").get())
             add("implementation", libs.findLibrary("androidx-hilt-lifecycle-viewmodel-compose").get())

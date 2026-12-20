@@ -16,8 +16,8 @@ import dev.gearturner.sparklauncher.core.icons.IconShapes
 import dev.gearturner.sparklauncher.core.model.IconShape
 import dev.gearturner.sparklauncher.core.model.IconStyle
 import dev.gearturner.sparklauncher.core.model.LauncherSettings
-import dev.gearturner.sparklauncher.core.theme.LocalSparkDarkTheme
-import dev.gearturner.sparklauncher.core.theme.themedIconColors
+import dev.gearturner.sparklauncher.core.design.LocalSparkDarkTheme
+import dev.gearturner.sparklauncher.core.design.themedIconColors
 
 /** the icon look chosen in settings, provided once at the root so every icon agrees */
 val LocalIconStyle = staticCompositionLocalOf { IconStyle() }

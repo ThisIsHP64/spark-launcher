@@ -10,7 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.gearturner.sparklauncher.core.icons.IconRepository
-import dev.gearturner.sparklauncher.core.theme.SparkTheme
+import dev.gearturner.sparklauncher.core.design.SparkTheme
 import dev.gearturner.sparklauncher.core.ui.LocalIconRepository
 import dev.gearturner.sparklauncher.core.ui.ProvideIconStyle
 import javax.inject.Inject

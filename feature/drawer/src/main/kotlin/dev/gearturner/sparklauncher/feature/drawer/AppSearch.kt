@@ -1,7 +1,6 @@
 package dev.gearturner.sparklauncher.feature.drawer
 
 import dev.gearturner.sparklauncher.core.model.AppInfo
-import dev.gearturner.sparklauncher.feature.search.rankMatches
 import java.text.Collator
 import java.util.Locale
 

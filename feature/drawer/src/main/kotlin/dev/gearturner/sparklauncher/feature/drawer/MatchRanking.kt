@@ -1,4 +1,4 @@
-package dev.gearturner.sparklauncher.feature.search
+package dev.gearturner.sparklauncher.feature.drawer
 
 import java.text.Normalizer
 import java.util.Locale

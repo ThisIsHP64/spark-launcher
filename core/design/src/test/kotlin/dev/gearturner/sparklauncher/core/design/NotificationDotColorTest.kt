@@ -1,4 +1,4 @@
-package dev.gearturner.sparklauncher.core.theme
+package dev.gearturner.sparklauncher.core.design
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color

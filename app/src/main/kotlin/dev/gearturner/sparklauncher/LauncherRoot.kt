@@ -4,7 +4,7 @@ import android.app.Activity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import dev.gearturner.sparklauncher.core.theme.LocalSparkDarkTheme
+import dev.gearturner.sparklauncher.core.design.LocalSparkDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect

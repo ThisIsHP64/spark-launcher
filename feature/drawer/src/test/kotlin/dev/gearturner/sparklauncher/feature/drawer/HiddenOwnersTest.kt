@@ -1,4 +1,4 @@
-package dev.gearturner.sparklauncher.feature.search
+package dev.gearturner.sparklauncher.feature.drawer
 
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppOverride

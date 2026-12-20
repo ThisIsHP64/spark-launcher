@@ -3,7 +3,6 @@ package dev.gearturner.sparklauncher.core.design
 import android.os.Looper
 import android.app.Activity
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry

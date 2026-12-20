@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.annotation.StringRes
@@ -56,9 +54,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.pluralStringResource
 import dev.gearturner.sparklauncher.core.model.AppKey
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import dev.gearturner.sparklauncher.core.model.GridLimits
 import dev.gearturner.sparklauncher.core.model.HomeMode

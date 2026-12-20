@@ -35,11 +35,6 @@ import dev.gearturner.sparklauncher.core.ui.ShortcutChoices
 import dev.gearturner.sparklauncher.core.ui.SwipeChoice
 import dev.gearturner.sparklauncher.core.ui.resolveSwipe
 import dev.gearturner.sparklauncher.core.ui.splitShortcuts
-import dev.gearturner.sparklauncher.feature.search.ContactHit
-import dev.gearturner.sparklauncher.feature.search.SearchRepository
-import dev.gearturner.sparklauncher.feature.search.SearchResults
-import dev.gearturner.sparklauncher.feature.search.SettingHit
-import dev.gearturner.sparklauncher.feature.search.ShortcutHit
 import dev.gearturner.sparklauncher.feature.widgets.WidgetRepository
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers

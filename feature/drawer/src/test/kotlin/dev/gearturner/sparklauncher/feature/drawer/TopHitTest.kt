@@ -4,9 +4,6 @@ import dev.gearturner.sparklauncher.core.model.AppInfo
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.AppShortcut
 import dev.gearturner.sparklauncher.core.model.ShortcutKey
-import dev.gearturner.sparklauncher.feature.search.SearchResults
-import dev.gearturner.sparklauncher.feature.search.SettingHit
-import dev.gearturner.sparklauncher.feature.search.ShortcutHit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

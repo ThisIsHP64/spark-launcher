@@ -1,4 +1,4 @@
-package dev.gearturner.sparklauncher.core.theme
+package dev.gearturner.sparklauncher.core.design
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -67,7 +67,6 @@ import dev.gearturner.sparklauncher.core.ui.RegisterHomeIcon
 import dev.gearturner.sparklauncher.core.ui.RenameDialog
 import dev.gearturner.sparklauncher.core.ui.UnpauseWorkDialog
 import dev.gearturner.sparklauncher.core.ui.SwipeActionsDialog
-import dev.gearturner.sparklauncher.core.ui.SwipeChoice
 import dev.gearturner.sparklauncher.core.ui.rememberLaunchAnchor
 import dev.gearturner.sparklauncher.core.ui.HomeIconRegistry
 

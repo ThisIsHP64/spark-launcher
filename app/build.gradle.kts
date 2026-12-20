@@ -52,12 +52,10 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:apps"))
     implementation(project(":core:icons"))
-    implementation(project(":core:theme"))
     implementation(project(":core:ui"))
     implementation(project(":feature:workspace"))
     implementation(project(":feature:drawer"))
     implementation(project(":feature:widgets"))
-    implementation(project(":feature:search"))
     implementation(project(":feature:settings"))
 
     implementation(libs.androidx.core.ktx)

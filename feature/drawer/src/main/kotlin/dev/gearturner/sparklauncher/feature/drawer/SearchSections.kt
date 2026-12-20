@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.apps.LaunchRequest
 import dev.gearturner.sparklauncher.core.model.IconSource
 import dev.gearturner.sparklauncher.core.ui.rememberIcon
-import dev.gearturner.sparklauncher.feature.search.SearchResults
 
 private val RowIconSize = 40.dp
 

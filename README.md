@@ -108,9 +108,9 @@ Spark is written in Kotlin with Jetpack Compose and Material 3, and uses Hilt, R
 | `core:data` | Room database, settings store, and repositories |
 | `core:apps` | Installed apps, profiles, and shortcuts via `LauncherApps` |
 | `core:icons` | Icon loading, shapes, themed icons, and icon packs |
-| `core:theme` | Material 3 color schemes |
+| `core:design` | Material 3 color schemes, design tokens, and the settings components |
 | `core:ui` | Shared Compose components |
-| `feature:*` | Workspace, drawer, widgets, search, and settings |
+| `feature:*` | Workspace, drawer with search, widgets, and settings |
 
 ## Development
 

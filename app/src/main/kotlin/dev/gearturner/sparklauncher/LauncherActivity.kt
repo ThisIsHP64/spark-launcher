@@ -28,7 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.gearturner.sparklauncher.core.icons.IconRepository
 import dev.gearturner.sparklauncher.core.model.AppKey
 import dev.gearturner.sparklauncher.core.model.ScreenClass
-import dev.gearturner.sparklauncher.core.theme.SparkTheme
+import dev.gearturner.sparklauncher.core.design.SparkTheme
 import dev.gearturner.sparklauncher.core.ui.HomeIconRegistry
 import dev.gearturner.sparklauncher.core.ui.LocalHomeIconRegistry
 import dev.gearturner.sparklauncher.core.ui.LocalIconRepository

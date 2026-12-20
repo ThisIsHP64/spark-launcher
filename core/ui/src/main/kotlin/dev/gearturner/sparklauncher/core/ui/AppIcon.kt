@@ -21,7 +21,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
-import dev.gearturner.sparklauncher.core.theme.LocalSparkNotificationDotColor
+import dev.gearturner.sparklauncher.core.design.LocalSparkNotificationDotColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
