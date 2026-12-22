@@ -24,7 +24,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -83,7 +82,6 @@ fun HostedWidget(
     onLongClick: () -> Unit,
     dragHandler: IconDragHandler?,
     modifier: Modifier = Modifier,
-    onBounds: (Rect) -> Unit = {},
 ) {
     val views = LocalWidgetViews.current
     val view = remember(views, appWidgetId) { views?.get(appWidgetId) }
@@ -93,10 +91,7 @@ fun HostedWidget(
     val shape = RoundedCornerShape(options.cornerRadiusDp.dp)
     Box(
         modifier = modifier
-            .onGloballyPositioned {
-                coordinates = it
-                onBounds(it.boundsInRoot())
-            }
+            .onGloballyPositioned { coordinates = it }
             .widgetGestures(
                 coordinates = { coordinates },
                 bounds = { coordinates?.takeIf { it.isAttached }?.boundsInRoot() },

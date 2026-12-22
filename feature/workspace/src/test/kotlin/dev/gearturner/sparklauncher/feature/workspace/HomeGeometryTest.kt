@@ -20,7 +20,7 @@ class HomeGeometryTest {
     }
 
     private val app = DragPayload.NewApp(AppKey("com.example", "Main", 0))
-    private fun widget(spanX: Int, spanY: Int) = DragPayload.Existing(1, null, spanX, spanY, isWidget = true)
+    private fun widget(spanX: Int, spanY: Int) = DragPayload.Existing(1, spanX, spanY, isWidget = true)
 
     private fun target(g: HomeGeometry, finger: Offset, payload: DragPayload = app, topLeft: Offset = finger) =
         (g.resolve(finger, topLeft, 0, payload) as DropZone.Cell).target

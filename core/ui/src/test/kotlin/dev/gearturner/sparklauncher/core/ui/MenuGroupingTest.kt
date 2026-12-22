@@ -12,7 +12,7 @@ class MenuGroupingTest {
 
     // grouping never looks at the glyph, so one empty vector stands in for every action's icon
     private val glyph = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).build()
-    private val shortcut = AppShortcut(ShortcutKey("com.a", "s", 0), "Short", null, 0, true)
+    private val shortcut = AppShortcut(ShortcutKey("com.a", "s", 0), "Short", null, true)
     private val info = MenuAction("Info", glyph) {}
     private val remove = MenuAction("Remove", glyph, MenuGroup.Destructive) {}
 

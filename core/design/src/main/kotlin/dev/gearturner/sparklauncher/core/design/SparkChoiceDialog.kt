@@ -50,7 +50,6 @@ fun <T> SparkChoiceDialog(
     selected: T?,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
-    searchable: Boolean = choices.size > SEARCH_THRESHOLD,
     note: String? = null,
     surface: SparkSurface = SparkSurface.Settings,
 ) {
@@ -65,7 +64,7 @@ fun <T> SparkChoiceDialog(
         title = { Text(title) },
         text = {
             Column {
-                if (searchable) {
+                if (choices.size > SEARCH_THRESHOLD) {
                     SparkSearchField(
                         state = search,
                         placeholder = stringResource(R.string.design_choice_search),

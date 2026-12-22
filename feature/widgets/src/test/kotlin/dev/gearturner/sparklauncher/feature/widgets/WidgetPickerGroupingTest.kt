@@ -197,8 +197,8 @@ class WidgetPickerGroupingTest {
 
     @Test
     fun onlyRenamedAppsInTheSameProfileAreCounted() {
-        val personal = AppInfo(AppKey("com.openai.chatgpt", "Main", 0), "ChatGPT", isManagedProfile = false, firstInstallTime = 0)
-        val work = AppInfo(AppKey("com.openai.chatgpt", "Main", 10), "ChatGPT", isManagedProfile = true, firstInstallTime = 0)
+        val personal = AppInfo(AppKey("com.openai.chatgpt", "Main", 0), "ChatGPT", isManagedProfile = false)
+        val work = AppInfo(AppKey("com.openai.chatgpt", "Main", 10), "ChatGPT", isManagedProfile = true)
         val overrides = mapOf(personal.key to AppOverride(personal.key, customLabel = "Chat"))
 
         assertEquals(

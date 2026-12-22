@@ -10,8 +10,8 @@ import org.junit.Test
 
 class TopHitTest {
 
-    private val entry = DrawerEntry(AppInfo(AppKey("com.a", "Main", 0), "Alpha", false, 0), hidden = false, renamed = false)
-    private val shortcut = ShortcutHit(AppShortcut(ShortcutKey("com.b", "home", 0), "Home", null, 0, true), null, "Maps")
+    private val entry = DrawerEntry(AppInfo(AppKey("com.a", "Main", 0), "Alpha", false), hidden = false, renamed = false)
+    private val shortcut = ShortcutHit(AppShortcut(ShortcutKey("com.b", "home", 0), "Home", null, true), null, "Maps")
     private val setting = SettingHit("android.settings.WIFI_SETTINGS", "Wi-Fi", listOf("wifi"))
 
     @Test

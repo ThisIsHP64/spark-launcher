@@ -17,9 +17,9 @@ import org.junit.Test
 class PinnedShortcutsTest {
 
     private val collator = Collator.getInstance(Locale.ENGLISH)
-    private fun app(name: String) = AppInfo(AppKey("com.$name", "Main", 0), name, false, 0)
+    private fun app(name: String) = AppInfo(AppKey("com.$name", "Main", 0), name, false)
     private fun key(pkg: String, id: String) = ShortcutKey("com.$pkg", id, 0)
-    private fun shortcut(pkg: String, id: String, label: String = id) = AppShortcut(key(pkg, id), label, null, 0, true)
+    private fun shortcut(pkg: String, id: String, label: String = id) = AppShortcut(key(pkg, id), label, null, true)
     private fun pinned(vararg items: AppShortcut) = items.associateBy { it.key }
 
     @Test

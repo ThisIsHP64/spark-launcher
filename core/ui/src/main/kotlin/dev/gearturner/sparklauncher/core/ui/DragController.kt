@@ -37,7 +37,6 @@ sealed interface DragPayload {
     /** an item already on home, in the dock, or in a folder; widgets carry their size in half cells */
     data class Existing(
         val itemId: Long,
-        val app: AppKey?,
         val spanX: Int = 1,
         val spanY: Int = 1,
         val isWidget: Boolean = false,
@@ -49,20 +48,6 @@ sealed interface DragPayload {
     /** a widget pulled out of the picker; it is bound to the system only once it lands somewhere valid */
     data class NewWidget(val provider: AppKey, val spanX: Int, val spanY: Int) : DragPayload
 }
-
-val DragPayload.spanX: Int
-    get() = when (this) {
-        is DragPayload.Existing -> spanX
-        is DragPayload.NewApp -> 1
-        is DragPayload.NewWidget -> spanX
-    }
-
-val DragPayload.spanY: Int
-    get() = when (this) {
-        is DragPayload.Existing -> spanY
-        is DragPayload.NewApp -> 1
-        is DragPayload.NewWidget -> spanY
-    }
 
 @Immutable
 data class DragSession(

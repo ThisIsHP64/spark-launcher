@@ -171,9 +171,8 @@ fun SparkGroupScope.toggle(
     summary: String?,
     checked: Boolean,
     enabled: Boolean = true,
-    key: Any? = null,
     onChange: (Boolean) -> Unit,
-) = entry(key) { shapes -> ToggleRow(title, summary, checked, shapes, enabled, onChange) }
+) = entry { shapes -> ToggleRow(title, summary, checked, shapes, enabled, onChange) }
 
 /** the row behind [toggle], for segments that keep state of their own around the switch */
 @Composable
@@ -195,15 +194,14 @@ fun ToggleRow(
             toggleableState = ToggleableState(checked)
         },
         verticalAlignment = RowAlignment,
-        // the row handles the tap, so the switch only shows the state
         trailingContent = { SparkSwitch(checked, enabled) },
         supportingContent = summary?.let { { Text(it) } },
     ) { Text(title) }
 }
 
-/** the language's switch, its thumb icons per the choices in effect */
+/** the language's switch, its thumb icons per the choices in effect; it only shows state, since its row takes the tap */
 @Composable
-fun SparkSwitch(checked: Boolean, enabled: Boolean = true, onCheckedChange: ((Boolean) -> Unit)? = null) {
+fun SparkSwitch(checked: Boolean, enabled: Boolean = true) {
     val icon = when (SparkTokens.Choices.switchThumb) {
         SwitchThumb.CheckAndCross -> if (checked) SparkSymbols.Check else SparkSymbols.Close
         SwitchThumb.CheckOnly -> if (checked) SparkSymbols.Check else null
@@ -211,7 +209,7 @@ fun SparkSwitch(checked: Boolean, enabled: Boolean = true, onCheckedChange: ((Bo
     }
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = null,
         enabled = enabled,
         thumbContent = icon?.let { glyph ->
             { Icon(glyph, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
@@ -244,7 +242,7 @@ fun <T> SparkGroupScope.choices(options: List<Choice<T>>, selected: T, onSelect:
 
 /** a segment for controls that are not list rows, such as previews, sliders, and steppers */
 @Composable
-fun SparkGroupScope.panel(key: Any? = null, content: @Composable ColumnScope.() -> Unit) = entry(key) { shapes ->
+fun SparkGroupScope.panel(content: @Composable ColumnScope.() -> Unit) = entry { shapes ->
     Surface(
         shape = shapes.shape,
         color = SparkTokens.RowColor,

@@ -14,13 +14,6 @@ sealed interface SwipeTarget {
     @Serializable
     data class Shortcut(val key: ShortcutKey) : SwipeTarget
 
-    /** the package the target belongs to, which decides what to pin for a shortcut */
-    val packageName: String
-        get() = when (this) {
-            is App -> key.packageName
-            is Shortcut -> key.packageName
-        }
-
     /**
      * the stored form comes from disk and the add shortcut screen, which any app can reach, so a target
      * that could not be a real package, activity or shortcut id is refused instead of kept

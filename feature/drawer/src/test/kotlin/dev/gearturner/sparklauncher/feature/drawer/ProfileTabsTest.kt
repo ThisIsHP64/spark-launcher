@@ -16,7 +16,6 @@ class ProfileTabsTest {
             key = AppKey("com.example.${label.lowercase()}", "Main", if (private) 11 else if (work) 10 else 0),
             label = label,
             isManagedProfile = work || private,
-            firstInstallTime = 0,
             profileKind = if (private) ProfileKind.PRIVATE else if (work) ProfileKind.WORK else ProfileKind.PERSONAL,
         ),
         hidden = hidden,

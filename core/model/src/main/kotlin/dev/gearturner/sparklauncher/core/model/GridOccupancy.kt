@@ -26,10 +26,10 @@ class GridOccupancy(val columns: Int, val rows: Int) {
     }
 
     /** cells outside the grid are ignored so stale rows from a larger grid cannot crash the layout */
-    fun mark(x: Int, y: Int, spanX: Int = 1, spanY: Int = 1, occupied: Boolean = true) {
+    fun mark(x: Int, y: Int, spanX: Int = 1, spanY: Int = 1) {
         for (row in y until minOf(y + spanY, rows)) {
             for (col in x until minOf(x + spanX, columns)) {
-                if (row >= 0 && col >= 0) cells[row][col] = occupied
+                if (row >= 0 && col >= 0) cells[row][col] = true
             }
         }
     }

@@ -102,7 +102,6 @@ data class WidgetTile(
     override val itemId: Long,
     override val placement: CellPlacement,
     val appWidgetId: Int,
-    val providerKey: AppKey,
     val options: WidgetOptions,
     val provider: WidgetProvider?,
 ) : HomeTile
@@ -610,7 +609,7 @@ internal fun buildState(
             val key = app ?: return null
             val widgetId = appWidgetId ?: return null
             // a widget keeps its cells even while unavailable, and shows a placeholder there
-            return WidgetTile(id, placement, widgetId, key, widgetOptions, widgetProviders[key])
+            return WidgetTile(id, placement, widgetId, widgetOptions, widgetProviders[key])
         }
         if (type != ItemType.FOLDER) return toCell()
         val children = items.filter { it.container == Container.Folder(id) }

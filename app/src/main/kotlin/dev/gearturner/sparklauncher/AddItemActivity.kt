@@ -381,7 +381,7 @@ class AddItemActivity : ComponentActivity() {
                 R.string.add_shortcut_failed
             } else {
                 val label = pinned.shortLabel?.toString().orEmpty().ifEmpty { pinned.id }
-                val shortcut = AppShortcut(ShortcutKey(pinned.`package`, pinned.id, serial), label, null, pinned.rank, true)
+                val shortcut = AppShortcut(ShortcutKey(pinned.`package`, pinned.id, serial), label, null, true)
                 val grid = currentGrid()
                 messageFor(placement.addAccepted(shortcut, owner, grid.homeColumns, grid.homeRows))
             }

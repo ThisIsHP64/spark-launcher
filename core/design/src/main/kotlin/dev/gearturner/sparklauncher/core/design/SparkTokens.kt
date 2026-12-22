@@ -84,20 +84,19 @@ internal fun outerCorner(corners: GroupCorners): Dp = when (corners) {
 }
 
 /**
- * the corners for the segment at [index] of [count]: [outer] at the group's outer edges and [inner]
- * where segments meet. [pressed] is the shape a press morphs to and [selected] the shape of a chosen
+ * the corners for the segment at [index] of [count]: [outer] at the group's outer edges and the
+ * small inner corner where segments meet. [pressed] is the shape a press morphs to and [selected] the shape of a chosen
  * row; either left null keeps the segment's own shape in that state.
  */
 fun groupShapes(
     index: Int,
     count: Int,
     outer: Dp,
-    inner: Dp = SparkTokens.InnerCorner,
     pressed: Shape? = null,
     selected: Shape? = null,
 ): ListItemShapes {
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
+    val top = if (index == 0) outer else SparkTokens.InnerCorner
+    val bottom = if (index == count - 1) outer else SparkTokens.InnerCorner
     val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
     val active = pressed ?: shape
     return ListItemShapes(
@@ -148,11 +147,11 @@ val RowAlignment: Alignment.Vertical
 
 /**
  * the colors of a group's rows. a selected row either keeps the plain row's look, so its radio
- * button alone shows the choice, or takes material's filled selection. [container] lets a surface
- * with its own row color, such as a dialog, keep it while sharing the selection treatment.
+ * button alone shows the choice, or takes material's filled selection.
  */
 @Composable
-fun groupRowColors(container: Color = SparkTokens.RowColor): ListItemColors {
+fun groupRowColors(): ListItemColors {
+    val container = SparkTokens.RowColor
     val normal = ListItemDefaults.segmentedColors(containerColor = container)
     return when (SparkTokens.Choices.selectedRow) {
         SelectedRow.Filled, SelectedRow.FilledFlat -> normal

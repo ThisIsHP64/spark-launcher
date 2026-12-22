@@ -12,7 +12,7 @@ class FolderDotCountTest {
 
     private fun cell(id: Long, pkg: String) = HomeCell(
         itemId = id,
-        app = AppInfo(AppKey(pkg, "$pkg.Main", 0), pkg, isManagedProfile = false, firstInstallTime = 0),
+        app = AppInfo(AppKey(pkg, "$pkg.Main", 0), pkg, isManagedProfile = false),
         title = pkg,
         placement = CellPlacement(0, id.toInt(), 0, 1, 1),
     )

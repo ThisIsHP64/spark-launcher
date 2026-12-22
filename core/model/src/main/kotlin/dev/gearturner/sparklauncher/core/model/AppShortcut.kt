@@ -14,7 +14,6 @@ data class AppShortcut(
     val key: ShortcutKey,
     val shortLabel: String,
     val longLabel: String?,
-    val rank: Int,
     /** disabled shortcuts stay pinned but must not launch, matching how the pixel launcher greys them */
     val isEnabled: Boolean,
     /** false when the system could not resolve any label, so [shortLabel] is only the raw id */

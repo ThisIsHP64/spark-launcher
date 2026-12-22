@@ -22,7 +22,7 @@ import org.junit.Test
 class BuildStateTest {
 
     private fun key(name: String) = AppKey("com.example.$name", "Main", 0)
-    private fun info(name: String) = AppInfo(key(name), name, isManagedProfile = false, firstInstallTime = 0)
+    private fun info(name: String) = AppInfo(key(name), name, isManagedProfile = false)
     private fun item(id: Long, name: String, container: Container, placement: CellPlacement, title: String? = null) =
         WorkspaceItem(id, ItemType.APP, container, placement, key(name), title)
 
@@ -126,7 +126,7 @@ class BuildStateTest {
                 swipeDown = SwipeTarget.Shortcut(shortcutKey),
             ),
         )
-        val pinned = mapOf(shortcutKey to AppShortcut(shortcutKey, "Go home", null, 0, true))
+        val pinned = mapOf(shortcutKey to AppShortcut(shortcutKey, "Go home", null, true))
         val state = buildState(items, listOf(info("a"), info("b")), LauncherSettings(), pinned, overrides)
         val cell = cellOf(state)
         assertEquals("b", cell.swipeUp?.label)
@@ -185,7 +185,7 @@ class BuildStateTest {
 
     @Test
     fun privateAppsNeverShowOnHome() {
-        val secret = AppInfo(AppKey("com.example.secret", "Main", 11), "secret", isManagedProfile = true, firstInstallTime = 0, profileKind = ProfileKind.PRIVATE)
+        val secret = AppInfo(AppKey("com.example.secret", "Main", 11), "secret", isManagedProfile = true, profileKind = ProfileKind.PRIVATE)
         val items = listOf(
             item(1, "here", Container.Desktop, CellPlacement(0, 0, 0)),
             WorkspaceItem(2, ItemType.APP, Container.Desktop, CellPlacement(0, 1, 0), secret.key, null),
@@ -196,7 +196,7 @@ class BuildStateTest {
 
     @Test
     fun appsOfAPausedProfileAreMarkedPaused() {
-        val mail = AppInfo(AppKey("com.example.mail", "Main", 10), "mail", isManagedProfile = true, firstInstallTime = 0, profileKind = ProfileKind.WORK)
+        val mail = AppInfo(AppKey("com.example.mail", "Main", 10), "mail", isManagedProfile = true, profileKind = ProfileKind.WORK)
         val items = listOf(
             item(1, "here", Container.Desktop, CellPlacement(0, 0, 0)),
             WorkspaceItem(2, ItemType.APP, Container.Desktop, CellPlacement(0, 1, 0), mail.key, null),

@@ -187,7 +187,6 @@ class ShortcutsRepository @Inject constructor(
         key = ShortcutKey(`package`, id, userSerial),
         shortLabel = shortLabel?.toString().orEmpty().ifEmpty { id },
         longLabel = longLabel?.toString(),
-        rank = rank,
         isEnabled = isEnabled,
         hasLabel = hasUsableLabel(shortLabel, longLabel),
     )

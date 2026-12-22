@@ -10,7 +10,7 @@ import org.junit.Test
 class HiddenOwnersTest {
 
     private fun shortcut(pkg: String, id: String, user: Long = 0) =
-        AppShortcut(ShortcutKey(pkg, id, user), id, null, rank = 0, isEnabled = true)
+        AppShortcut(ShortcutKey(pkg, id, user), id, null, isEnabled = true)
 
     private fun override(pkg: String, cls: String, hidden: Boolean, user: Long = 0) =
         AppKey(pkg, cls, user).let { it to AppOverride(it, hidden = hidden) }

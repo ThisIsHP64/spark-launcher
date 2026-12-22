@@ -18,7 +18,6 @@ data class AppInfo(
     val label: String,
     /** true for any profile other than the main user, such as a work profile or a clone profile */
     val isManagedProfile: Boolean,
-    val firstInstallTime: Long,
     val profileKind: ProfileKind = ProfileKind.PERSONAL,
 ) {
     /** a managed work profile, whose apps get their own drawer tab */

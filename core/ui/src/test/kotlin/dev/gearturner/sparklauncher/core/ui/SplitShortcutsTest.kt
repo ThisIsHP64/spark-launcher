@@ -14,7 +14,7 @@ class SplitShortcutsTest {
 
     private fun key(id: String) = ShortcutKey("com.example", id, 0)
     private fun shortcut(id: String, enabled: Boolean = true, labelled: Boolean = true) =
-        AppShortcut(key(id), id, null, 0, enabled, labelled)
+        AppShortcut(key(id), id, null, enabled, labelled)
 
     @Test
     fun pinnedShortcutsAreListedOnceAsPinned() {
@@ -57,7 +57,7 @@ class SplitShortcutsTest {
     fun hiddenAppsShortcutsAreLeftOutOfBothGroups() {
         val menu = shortcut("compose")
         val site = shortcut("site")
-        val other = AppShortcut(ShortcutKey("com.other", "x", 0), "x", null, 0, true, true)
+        val other = AppShortcut(ShortcutKey("com.other", "x", 0), "x", null, true, true)
         val result = splitShortcuts(listOf(menu, site, other), listOf(site), emptySet(), setOf("com.example" to 0L))
         assertEquals(listOf(other), result.appShortcuts)
         assertEquals(emptyList<AppShortcut>(), result.pinned)
@@ -66,8 +66,8 @@ class SplitShortcutsTest {
     @Test
     fun aSwipeToAHiddenAppOrItsShortcutResolvesToNothing() {
         val bank = AppKey("com.bank", "com.bank.Main", 0)
-        val apps = mapOf(bank to AppInfo(bank, "Bank", isManagedProfile = false, firstInstallTime = 0))
-        val pinnedShortcut = AppShortcut(ShortcutKey("com.bank", "pay", 0), "Pay", null, 0, true, true)
+        val apps = mapOf(bank to AppInfo(bank, "Bank", isManagedProfile = false))
+        val pinnedShortcut = AppShortcut(ShortcutKey("com.bank", "pay", 0), "Pay", null, true, true)
         val pinned = mapOf(pinnedShortcut.key to pinnedShortcut)
         val shown = emptyMap<AppKey, AppOverride>()
         val hidden = mapOf(bank to AppOverride(bank, hidden = true))

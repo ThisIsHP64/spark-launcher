@@ -148,7 +148,6 @@ internal object GlyphExtractor {
     /** the icon's opaque shape as a white mask, or null when it is too faint or too large to be a glyph */
     private fun silhouette(pixels: IntArray, width: Int, height: Int): Bitmap? {
         val out = IntArray(pixels.size)
-        val strengths = FloatArray(pixels.size)
         var coverage = 0f
         for (i in pixels.indices) {
             val alpha = Color.alpha(pixels[i])

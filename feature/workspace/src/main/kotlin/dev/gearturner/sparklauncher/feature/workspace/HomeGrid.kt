@@ -297,7 +297,7 @@ internal fun HomeItem(
     }
     val controller = LocalDragController.current
     val lock = LocalHomeLock.current
-    val payload = DragPayload.Existing(cell.itemId, cell.app.key)
+    val payload = DragPayload.Existing(cell.itemId)
     val dragHandler = remember(controller, payload, origin, cell.title, lock) {
         controller?.let { itemDragHandler(it, anchor, payload, origin, lock, closeMenu = { menuOpen = false }, label = cell.title) }
     }
@@ -399,7 +399,7 @@ private fun FolderTileView(
     val anchor = rememberLaunchAnchor()
     val controller = LocalDragController.current
     val lock = LocalHomeLock.current
-    val payload = DragPayload.Existing(folder.itemId, app = null)
+    val payload = DragPayload.Existing(folder.itemId)
     val swipeUp = folder.swipeUp?.let { action -> { viewModel.launchSwipe(action, anchor.request()) } }
     val swipeDown = folder.swipeDown?.let { action -> { viewModel.launchSwipe(action, anchor.request()) } }
     // as on app icons, talkback cannot swipe on a tile, so each set swipe is offered as an action

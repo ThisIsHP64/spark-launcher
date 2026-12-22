@@ -9,7 +9,7 @@ import org.junit.Test
 class AppSearchTest {
 
     private fun app(label: String, pkg: String = "com.example.${label.lowercase().filter(Char::isLetter)}") =
-        AppInfo(AppKey(pkg, "$pkg.Main", 0), label, isManagedProfile = false, firstInstallTime = 0)
+        AppInfo(AppKey(pkg, "$pkg.Main", 0), label, isManagedProfile = false)
 
     @Test
     fun sortingIsCaseAndAccentInsensitive() {

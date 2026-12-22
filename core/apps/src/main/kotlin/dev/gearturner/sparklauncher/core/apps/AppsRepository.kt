@@ -268,7 +268,6 @@ class AppsRepository @Inject constructor(
                     key = key,
                     label = info.label?.toString()?.trim().orEmpty().ifEmpty { key.packageName },
                     isManagedProfile = user != myUser,
-                    firstInstallTime = info.firstInstallTime,
                     profileKind = kind,
                 )
             }

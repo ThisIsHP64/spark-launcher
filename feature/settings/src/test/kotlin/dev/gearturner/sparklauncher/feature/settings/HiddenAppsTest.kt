@@ -15,7 +15,7 @@ class HiddenAppsTest {
 
     private val collator = Collator.getInstance(Locale.US)
 
-    private fun app(name: String) = AppInfo(AppKey("com.example.$name", "Main", 0), name, isManagedProfile = false, firstInstallTime = 0)
+    private fun app(name: String) = AppInfo(AppKey("com.example.$name", "Main", 0), name, isManagedProfile = false)
 
     private fun hidden(app: AppInfo, label: String? = null) = app.key to AppOverride(app.key, hidden = true, customLabel = label)
 
@@ -91,7 +91,7 @@ class HiddenAppsTest {
     }
 
     private fun privateApp(name: String) =
-        AppInfo(AppKey("com.example.$name", "Main", 11), name, isManagedProfile = true, firstInstallTime = 0, profileKind = ProfileKind.PRIVATE)
+        AppInfo(AppKey("com.example.$name", "Main", 11), name, isManagedProfile = true, profileKind = ProfileKind.PRIVATE)
 
     @Test
     fun privateAppsStayOffTheHiddenAppsPage() {
