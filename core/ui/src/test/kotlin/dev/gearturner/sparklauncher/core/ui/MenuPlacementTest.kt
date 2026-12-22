@@ -10,6 +10,17 @@ import org.junit.Test
 /** a 1000 by 2000 window, a 400 by 300 menu, 10 pixel margins, and a 5 pixel gap */
 class MenuPlacementTest {
 
+    /** [menuSpot]'s position alone */
+    private fun menuPosition(
+        anchor: IntRect,
+        area: IntRect,
+        content: IntSize,
+        marginPx: Int,
+        gapPx: Int,
+        rtl: Boolean = false,
+        minScrollPx: Int = 0,
+    ): IntOffset = menuSpot(anchor, area, content, marginPx, gapPx, minScrollPx, rtl).offset
+
     private val window = IntRect(0, 0, 1000, 2000)
     private val menu = IntSize(400, 300)
 

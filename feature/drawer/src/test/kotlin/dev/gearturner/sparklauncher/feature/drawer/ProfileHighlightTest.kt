@@ -5,6 +5,12 @@ import org.junit.Test
 
 class ProfileHighlightTest {
 
+    /** how much of each of two tiles the highlight covers at a pager position from 0 (personal) to 1 (work) */
+    private fun profileHighlight(progress: Float): Pair<Float, Float> {
+        val span = highlightSpan(progress, 2)
+        return tileCoverage(span, 0) to tileCoverage(span, 1)
+    }
+
     private fun assertCoverage(progress: Float, personal: Float, work: Float) {
         val (p, w) = profileHighlight(progress)
         assertEquals(personal, p, 0.0001f)

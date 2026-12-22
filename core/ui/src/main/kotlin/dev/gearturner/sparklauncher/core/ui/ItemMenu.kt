@@ -478,17 +478,6 @@ internal fun menuSpot(
     return MenuSpot(IntOffset(x, y), fitted)
 }
 
-/** [menuSpot]'s position alone, for a popup window that sizes itself */
-internal fun menuPosition(
-    anchor: IntRect,
-    area: IntRect,
-    content: IntSize,
-    marginPx: Int,
-    gapPx: Int,
-    rtl: Boolean = false,
-    minScrollPx: Int = 0,
-): IntOffset = menuSpot(anchor, area, content, marginPx, gapPx, minScrollPx, rtl).offset
-
 /**
  * feeds [menuSpot] to the menu and grows the menu out of the item it opened from. the host hands it
  * an item already narrowed to its icon; the popup used without a host narrows it here with [iconBounds].

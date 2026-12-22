@@ -411,12 +411,6 @@ internal fun highlightSpan(progress: Float, count: Int): Pair<Float, Float> {
 internal fun tileCoverage(span: Pair<Float, Float>, index: Int): Float =
     (min(span.second, index + 1f) - max(span.first, index.toFloat())).coerceIn(0f, 1f)
 
-/** how much of each of two tiles the highlight covers at a pager position from 0 (personal) to 1 (work) */
-internal fun profileHighlight(progress: Float): Pair<Float, Float> {
-    val span = highlightSpan(progress, 2)
-    return tileCoverage(span, 0) to tileCoverage(span, 1)
-}
-
 @Composable
 private fun ProfileTabs(tabs: List<DrawerTab>, pagerState: PagerState, onSelect: (Int) -> Unit) {
     // read lazily so dragging redraws the highlight without recomposing the drawer every frame

@@ -72,9 +72,6 @@ class WidgetRepository @Inject constructor(
 
     fun provider(key: AppKey): WidgetProvider? = providers.value.firstOrNull { it.key == key }
 
-    /** reads a placed widget's provider straight from the system, which works before the list loads */
-    fun providerFor(appWidgetId: Int): WidgetProvider? = hostManager.info(appWidgetId)?.let { toProvider(it) }
-
     fun toProvider(info: AppWidgetProviderInfo, createScreens: Set<ComponentName> = createScreens()): WidgetProvider {
         val density = context.resources.displayMetrics.density
         fun dp(px: Int) = if (px <= 0) 0f else px / density

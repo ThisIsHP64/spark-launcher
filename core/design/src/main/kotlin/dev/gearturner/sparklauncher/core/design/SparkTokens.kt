@@ -36,9 +36,6 @@ object SparkTokens {
     /** settingslib starts its radio buttons 20dp in, where the list's own start padding is 16dp */
     val RadioInset: Dp = 4.dp
 
-    /** the minimum touch target; material 3 expressive */
-    val TouchTarget: Dp = 48.dp
-
     val Choices: DesignChoices
         @Composable @ReadOnlyComposable get() = LocalDesignChoices.current
 

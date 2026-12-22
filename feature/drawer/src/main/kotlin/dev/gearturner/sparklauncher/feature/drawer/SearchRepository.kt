@@ -76,8 +76,6 @@ class SearchRepository @Inject constructor(
     @Volatile
     private var shortcutCache: List<AppShortcut>? = null
 
-    fun hasContactsPermission(): Boolean = contacts.hasPermission()
-
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     fun results(query: Flow<String>): Flow<SearchResults> =
         combine(
