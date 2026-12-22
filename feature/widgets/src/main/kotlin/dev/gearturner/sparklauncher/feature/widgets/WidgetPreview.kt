@@ -3,7 +3,6 @@ package dev.gearturner.sparklauncher.feature.widgets
 import android.annotation.SuppressLint
 import androidx.compose.ui.platform.LocalConfiguration
 import dev.gearturner.sparklauncher.core.design.LauncherTokens
-import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.view.MotionEvent
 import android.view.View
@@ -86,10 +85,26 @@ fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: 
  */
 // the view never handles a tap itself, so there is no click for accessibility services to perform
 @SuppressLint("ClickableViewAccessibility")
-private class InertHostView(context: Context) : AppWidgetHostView(context) {
+internal class InertHostView(context: Context) : FlushWidgetHostView(context) {
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true
 
     override fun onTouchEvent(event: MotionEvent): Boolean = false
+
+    // a preview layout may fix its own size, such as google clock's 380dp analog dial, and would be
+    // cropped by a smaller frame. the framework centers the content, so scaling about its middle fits it
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val content = getChildAt(0) ?: return
+        val fit = previewFitScale(content.width, content.height, right - left, bottom - top)
+        content.scaleX = fit
+        content.scaleY = fit
+    }
+}
+
+/** how much to shrink content so all of it shows inside a frame. content that already fits is never enlarged */
+internal fun previewFitScale(contentWidth: Int, contentHeight: Int, frameWidth: Int, frameHeight: Int): Float {
+    if (contentWidth <= 0 || contentHeight <= 0 || frameWidth <= 0 || frameHeight <= 0) return 1f
+    return min(frameWidth.toFloat() / contentWidth, frameHeight.toFloat() / contentHeight).coerceAtMost(1f)
 }
 
 @Composable

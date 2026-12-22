@@ -11,7 +11,7 @@ import android.content.Context
  * updated, so clearing padding once after creation is undone by the next update. spark draws
  * its own inset.
  */
-internal class FlushWidgetHostView(context: Context) : AppWidgetHostView(context) {
+internal open class FlushWidgetHostView(context: Context) : AppWidgetHostView(context) {
     override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
         super.setAppWidget(appWidgetId, info)
         setPadding(0, 0, 0, 0)
