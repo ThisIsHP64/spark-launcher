@@ -54,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -266,13 +265,18 @@ private fun WidgetCard(
     val fullHeight = (cellHeight * span.y).dp
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var previewBounds by remember { mutableStateOf<Rect?>(null) }
-    val preview = rememberPreviewImage(provider)
+    val picture = rememberPreviewPicture(provider)
     val addLabel = stringResource(R.string.widget_picker_add, provider.label)
-    val dragHandler = remember(dragController, provider.key, span, preview) {
+    val dragHandler = remember(dragController, provider, span, fullWidth, fullHeight, picture) {
         dragController?.let {
-            pickerDragHandler(it, controller, DragPayload.NewWidget(provider.key, span.x, span.y), preview) {
-                with(density) { Size(fullWidth.toPx(), fullHeight.toPx()) }
-            }
+            pickerDragHandler(
+                dragController = it,
+                picker = controller,
+                payload = DragPayload.NewWidget(provider.key, span.x, span.y),
+                // a box as long as the widget's longest side leaves the lifted copy at full size
+                preview = { WidgetPreview(provider, fullWidth, fullHeight, maxOf(fullWidth, fullHeight), picture) },
+                fullSize = { with(density) { Size(fullWidth.toPx(), fullHeight.toPx()) } },
+            )
         }
     }
     Column(
@@ -303,7 +307,7 @@ private fun WidgetCard(
                 .onGloballyPositioned { previewBounds = it.boundsInRoot() },
             contentAlignment = Alignment.Center,
         ) {
-            WidgetPreview(provider, fullWidth, fullHeight, PreviewBox)
+            WidgetPreview(provider, fullWidth, fullHeight, PreviewBox, picture)
         }
         Spacer(modifier = Modifier.size(8.dp))
         Text(provider.label, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -382,7 +386,7 @@ private fun pickerDragHandler(
     dragController: DragController,
     picker: WidgetPickerController,
     payload: DragPayload.NewWidget,
-    preview: ImageBitmap?,
+    preview: @Composable () -> Unit,
     fullSize: () -> Size,
 ): IconDragHandler = object : IconDragHandler {
     override fun onDragStart(fingerInRoot: Offset, iconBoundsInRoot: Rect) {
@@ -392,7 +396,8 @@ private fun pickerDragHandler(
             DragSession(
                 payload = payload,
                 origin = DragOrigin.WidgetPicker,
-                icon = preview,
+                icon = null,
+                preview = preview,
                 sizePx = size,
                 // centered under the finger, since the card is far smaller than the placed widget
                 grabOffset = Offset(size.width / 2f, size.height / 2f),

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
@@ -31,10 +33,18 @@ import kotlin.math.min
 
 /**
  * shows what a widget looks like, scaled to fit [box]. android 12 widgets can ship a live layout
- * as their preview, which is drawn through a throwaway host view; older ones ship an image.
+ * as their preview, which is drawn through a throwaway host view; older ones ship an image, and
+ * the rest show their app's icon on a plate. a caller that already loaded [picture] passes it in,
+ * so a second copy of the preview never starts out blank.
  */
 @Composable
-fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: Dp) {
+fun WidgetPreview(
+    provider: WidgetProvider,
+    fullWidth: Dp,
+    fullHeight: Dp,
+    box: Dp,
+    picture: PreviewPicture? = rememberPreviewPicture(provider),
+) {
     val scale = min(box / fullWidth, box / fullHeight).coerceAtMost(1f)
     val shape = MaterialTheme.shapes.large
     Box(
@@ -65,15 +75,17 @@ fun WidgetPreview(provider: WidgetProvider, fullWidth: Dp, fullHeight: Dp, box: 
                     },
             )
         } else {
-            val image = rememberPreviewImage(provider)
-            if (image != null) {
-                Image(bitmap = image, contentDescription = null, modifier = Modifier.size(fullWidth * scale, fullHeight * scale))
+            if (picture != null && !picture.isIcon) {
+                Image(bitmap = picture.image, contentDescription = null, modifier = Modifier.size(fullWidth * scale, fullHeight * scale))
             } else {
                 Box(
                     modifier = Modifier
                         .size(fullWidth * scale, fullHeight * scale)
                         .background(LauncherTokens.PlaceholderColor, shape),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    picture?.let { Image(bitmap = it.image, contentDescription = null, modifier = Modifier.size(PreviewIconSize)) }
+                }
             }
         }
     }
@@ -107,22 +119,44 @@ internal fun previewFitScale(contentWidth: Int, contentHeight: Int, frameWidth: 
     return min(frameWidth.toFloat() / contentWidth, frameHeight.toFloat() / contentHeight).coerceAtMost(1f)
 }
 
+/** where a widget's preview comes from, in the order spark prefers them */
+internal enum class PreviewSource { Layout, Image, Icon }
+
+internal fun previewSource(previewLayout: Int, previewImage: Int): PreviewSource = when {
+    previewLayout != 0 -> PreviewSource.Layout
+    previewImage != 0 -> PreviewSource.Image
+    else -> PreviewSource.Icon
+}
+
+/** a loaded preview bitmap. an app icon is told apart because it must not be stretched to the widget's size */
+@Immutable
+class PreviewPicture(val image: ImageBitmap, val isIcon: Boolean)
+
+/** the bitmap for a widget with no preview layout, or null while it loads and for widgets that have a layout */
 @Composable
-fun rememberPreviewImage(provider: WidgetProvider): ImageBitmap? {
+fun rememberPreviewPicture(provider: WidgetProvider): PreviewPicture? {
     val context = LocalContext.current
     // from the composition's configuration, so a display size change reloads previews at the new density
     val density = LocalConfiguration.current.densityDpi
-    return produceState<ImageBitmap?>(null, provider.key, density) {
+    return produceState<PreviewPicture?>(null, provider.key, density) {
+        val info = provider.info
+        val source = previewSource(info.previewLayout, info.previewImage)
+        if (source == PreviewSource.Layout) return@produceState
         value = withContext(Dispatchers.IO) {
             try {
-                (provider.info.loadPreviewImage(context, density) ?: provider.info.loadIcon(context, density))
+                // an image that is declared but missing still falls back to the icon
+                val image = if (source == PreviewSource.Image) info.loadPreviewImage(context, density) else null
+                (image ?: info.loadIcon(context, density))
                     ?.toBitmap()
                     ?.asImageBitmap()
+                    ?.let { PreviewPicture(it, isIcon = image == null) }
             } catch (e: RuntimeException) {
                 null
             }
         }
     }.value
 }
+
+private val PreviewIconSize = 48.dp
 
 private const val NO_WIDGET_ID = -1
