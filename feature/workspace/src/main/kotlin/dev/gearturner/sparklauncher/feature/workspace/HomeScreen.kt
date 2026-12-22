@@ -487,8 +487,7 @@ private fun handleDrop(
             if (dragged == null) onSettled() else viewModel.drop(dragged, zone.target, onSettled)
         }
         DropZone.Remove -> {
-            if (payload is DragPayload.Existing) viewModel.remove(payload.itemId)
-            onSettled()
+            if (payload is DragPayload.Existing) viewModel.remove(payload.itemId, onSettled) else onSettled()
         }
         DropZone.Uninstall -> {
             when (payload) {
