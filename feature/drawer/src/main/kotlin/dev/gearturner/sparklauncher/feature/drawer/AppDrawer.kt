@@ -662,13 +662,12 @@ private fun DrawerItem(
         onSwipeActions = { editingSwipes = true },
     )
     val dragController = LocalDragController.current
-    val canUninstall = viewModel.canUninstall(app)
     // a locked home takes nothing new, so there is nowhere to drag an app to
     val canPlace = app.canLeaveDrawer && !homeLocked
-    val dragHandler = remember(dragController, app.key, canUninstall, drawer, app.label, canPlace) {
+    val dragHandler = remember(dragController, app.key, drawer, app.label, canPlace) {
         // a private app cannot be placed anywhere, so there is nothing to drag it to
         dragController?.takeIf { canPlace }?.let { controller ->
-            drawerDragHandler(controller, drawer, anchor, DragPayload.NewApp(app.key, canUninstall), app.label) { menuOpen = false }
+            drawerDragHandler(controller, drawer, anchor, DragPayload.NewApp(app.key), app.label) { menuOpen = false }
         }
     }
     Box(

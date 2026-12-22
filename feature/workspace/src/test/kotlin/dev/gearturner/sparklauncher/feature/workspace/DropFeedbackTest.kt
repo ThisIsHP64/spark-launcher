@@ -11,24 +11,11 @@ class DropFeedbackTest {
 
     @Test
     fun aSpotOnTheGridAlwaysTakesTheItem() {
-        assertEquals(DropFeedback.Confirm, dropFeedback(cell, placed = false, widget = true))
-        assertEquals(DropFeedback.Confirm, dropFeedback(cell, placed = true, widget = false))
-    }
-
-    @Test
-    fun removeTakesOnlySomethingAlreadyPlaced() {
-        assertEquals(DropFeedback.Confirm, dropFeedback(DropZone.Remove, placed = true, widget = false))
-        assertEquals(DropFeedback.Reject, dropFeedback(DropZone.Remove, placed = false, widget = false))
-    }
-
-    @Test
-    fun uninstallTakesAppsButNotANewWidget() {
-        assertEquals(DropFeedback.Confirm, dropFeedback(DropZone.Uninstall, placed = false, widget = false))
-        assertEquals(DropFeedback.Reject, dropFeedback(DropZone.Uninstall, placed = false, widget = true))
+        assertEquals(DropFeedback.Confirm, dropFeedback(cell))
     }
 
     @Test
     fun droppingNowhereHandsTheItemBack() {
-        assertEquals(DropFeedback.Reject, dropFeedback(DropZone.None, placed = true, widget = false))
+        assertEquals(DropFeedback.Reject, dropFeedback(DropZone.None))
     }
 }

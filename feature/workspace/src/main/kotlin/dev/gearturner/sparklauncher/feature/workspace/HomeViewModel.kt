@@ -127,11 +127,6 @@ data class HomeUiState(
     val grid: GridProfile = settings.grid(ScreenClass.COMPACT),
 )
 
-/** whether home still shows an item, on any page, in the dock, or inside a folder in either */
-internal fun HomeUiState.shows(itemId: Long): Boolean = (pages.asSequence().flatten() + dock).any { tile ->
-    tile.itemId == itemId || (tile is FolderTile && tile.children.any { it.itemId == itemId })
-}
-
 sealed interface HomeEvent {
     data class LaunchFailed(val label: String) : HomeEvent
 
@@ -339,29 +334,19 @@ class HomeViewModel @Inject constructor(
     /**
      * in home only mode every app lives on home, so removing an app marks it removed instead; otherwise
      * it would be put straight back. unlike a hidden app it still answers search, where its menu can
-     * add it to home again. [onSettled] runs once home no longer shows the item or the removal is
-     * refused, so a dragged item never flashes at its old spot.
+     * add it to home again.
      */
-    fun remove(itemId: Long, onSettled: () -> Unit = {}) {
+    fun remove(itemId: Long) {
         viewModelScope.launch {
-            try {
-                if (refusedWhileLocked()) return@launch
-                val item = latestItems.firstOrNull { it.id == itemId }
-                val app = item?.app
-                if (settingsRepository.current().homeMode == HomeMode.HOME_ONLY && item?.type == ItemType.APP && app != null) {
-                    overrides.setHomeRemoved(app, true)
-                }
-                shortcutPlacement.removeFromHome(itemId)
-                // waits for this item rather than the next layout, since marking the app removed publishes
-                // one of its own while the item is still on home
-                withTimeoutOrNull(SETTLE_TIMEOUT_MS) { state.first { !it.shows(itemId) } }
-            } finally {
-                onSettled()
+            if (refusedWhileLocked()) return@launch
+            val item = latestItems.firstOrNull { it.id == itemId }
+            val app = item?.app
+            if (settingsRepository.current().homeMode == HomeMode.HOME_ONLY && item?.type == ItemType.APP && app != null) {
+                overrides.setHomeRemoved(app, true)
             }
+            shortcutPlacement.removeFromHome(itemId)
         }
     }
-
-    fun canUninstall(key: AppKey): Boolean = apps.canUninstall(key)
 
     /**
      * only on home only mode apps: there the drawer is search only, so without this the one way to hide

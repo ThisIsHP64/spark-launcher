@@ -205,30 +205,4 @@ class BuildStateTest {
         assertFalse(cells.first { it.itemId == 1L }.paused)
         assertTrue(cells.first { it.itemId == 2L }.paused)
     }
-
-    @Test
-    fun anItemIsShownOnAnyPageInTheDockOrInsideAFolder() {
-        fun cell(id: Long) = HomeCell(id, info("a$id"), "a$id", CellPlacement(0, 0, 0))
-        fun folder(id: Long, vararg children: HomeCell) = FolderTile(id, null, CellPlacement(0, 0, 0), children.toList())
-        val state = HomeUiState(
-            loading = false,
-            pages = listOf(listOf(cell(1)), listOf(folder(2, cell(3)))),
-            dock = listOf(cell(4), folder(5, cell(6))),
-        )
-        (1L..6L).forEach { assertTrue("item $it", state.shows(it)) }
-        assertFalse(state.shows(7))
-    }
-
-    @Test
-    fun aRemovedItemIsNoLongerShownWhileTheOthersStay() {
-        val items = listOf(
-            item(1, "a", Container.Desktop, CellPlacement(0, 0, 0)),
-            item(2, "b", Container.Desktop, CellPlacement(0, 2, 0)),
-        )
-        val installed = listOf(info("a"), info("b"))
-        assertTrue(buildState(items, installed, LauncherSettings()).shows(1))
-        val after = buildState(items.filter { it.id != 1L }, installed, LauncherSettings())
-        assertFalse(after.shows(1))
-        assertTrue(after.shows(2))
-    }
 }

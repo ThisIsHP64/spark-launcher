@@ -4,16 +4,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import dev.gearturner.sparklauncher.core.model.AppKey
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DragSettleTest {
 
     private fun session() = DragSession(
-        payload = DragPayload.NewApp(AppKey("com.example", "Main", 0), canUninstall = false),
+        payload = DragPayload.NewApp(AppKey("com.example", "Main", 0)),
         origin = DragOrigin.Home,
         icon = null,
         sizePx = Size(100f, 100f),
@@ -47,17 +45,6 @@ class DragSettleTest {
     }
 
     @Test
-    fun theShrinkHoldsUntilSettledSoARemovedItemDoesNotGrowBack() {
-        val d = Deferred()
-        d.controller.start(session())
-        d.controller.overDropTarget = true
-        d.controller.drop {}
-        assertTrue(d.controller.overDropTarget)
-        d.pending!!.invoke()
-        assertFalse(d.controller.overDropTarget)
-    }
-
-    @Test
     fun aLateSettleNeverClearsANewerDrag() {
         val d = Deferred()
         val first = session()
@@ -77,10 +64,8 @@ class DragSettleTest {
     fun cancellingClearsEverything() {
         val d = Deferred()
         d.controller.start(session())
-        d.controller.overDropTarget = true
         d.controller.cancel()
         assertNull(d.controller.session)
         assertNull(d.controller.settling)
-        assertFalse(d.controller.overDropTarget)
     }
 }

@@ -76,7 +76,6 @@ internal fun WidgetTileView(
     val payload = DragPayload.Existing(
         itemId = widget.itemId,
         app = null,
-        canUninstall = false,
         spanX = widget.placement.spanX,
         spanY = widget.placement.spanY,
         isWidget = true,

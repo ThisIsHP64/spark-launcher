@@ -19,8 +19,8 @@ class HomeGeometryTest {
         this.subgrid = subgrid
     }
 
-    private val app = DragPayload.NewApp(AppKey("com.example", "Main", 0), canUninstall = false)
-    private fun widget(spanX: Int, spanY: Int) = DragPayload.Existing(1, null, false, spanX, spanY, isWidget = true)
+    private val app = DragPayload.NewApp(AppKey("com.example", "Main", 0))
+    private fun widget(spanX: Int, spanY: Int) = DragPayload.Existing(1, null, spanX, spanY, isWidget = true)
 
     private fun target(g: HomeGeometry, finger: Offset, payload: DragPayload = app, topLeft: Offset = finger) =
         (g.resolve(finger, topLeft, 0, payload) as DropZone.Cell).target
@@ -77,19 +77,11 @@ class HomeGeometryTest {
     }
 
     @Test
-    fun dropTileHitAreaReachesTheTopOfTheScreenAndHalfTheGap() {
-        val hit = dropTargetHitRect(Rect(40f, 120f, 200f, 184f), halfGapPx = 10f, bottomSlopPx = 80f)
-        assertEquals(Rect(30f, 0f, 210f, 264f), hit)
-    }
-
-    @Test
-    fun aWidgetOverTheRemoveTileResolvesToRemoveNotACell() {
-        val g = geometry(subgrid = false).apply {
-            // the bar sits above the grid here so the two never share a pixel
-            pagerBounds = Rect(0f, 300f, 400f, 800f)
-            removeBounds = dropTargetHitRect(Rect(16f, 100f, 196f, 164f), 10f, 80f)
-        }
+    fun aboveTheGridAnIconGoesBackWhileAWidgetSnapsToTheTopRow() {
+        val g = geometry(subgrid = false).apply { pagerBounds = Rect(0f, 300f, 400f, 800f) }
         val finger = Offset(100f, 20f)
-        assertEquals(DropZone.Remove, g.resolve(finger, finger - Offset(150f, 50f), page = 0, payload = widget(8, 4)))
+        assertEquals(DropZone.None, g.resolve(finger, finger, page = 0, payload = app))
+        val zone = g.resolve(finger, Offset(0f, 0f), page = 0, payload = widget(4, 4)) as DropZone.Cell
+        assertEquals(DropTarget.Desktop(0, 0, 0), zone.target)
     }
 }

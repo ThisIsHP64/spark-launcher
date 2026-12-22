@@ -70,7 +70,6 @@ import dev.gearturner.sparklauncher.core.ui.BaseIconSize
 import dev.gearturner.sparklauncher.core.ui.DragController
 import dev.gearturner.sparklauncher.core.ui.DragOrigin
 import dev.gearturner.sparklauncher.core.ui.DragPayload
-import dev.gearturner.sparklauncher.core.ui.DragSession
 import dev.gearturner.sparklauncher.core.ui.DropHandler
 import dev.gearturner.sparklauncher.core.ui.DrawerController
 import dev.gearturner.sparklauncher.core.ui.IconSwipeClaim
@@ -191,7 +190,7 @@ fun HomeScreen(
             val newPage = ((zone as? DropZone.Cell)?.target as? DropTarget.Desktop)?.page?.takeIf { it >= state.pages.size }
             landingSettled = false
             landingPage = newPage
-            val feel = dropFeedback(zone, placed = ended.payload is DragPayload.Existing, widget = ended.payload is DragPayload.NewWidget)
+            val feel = dropFeedback(zone)
             haptics.performHapticFeedback(if (feel == DropFeedback.Confirm) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             handleDrop(zone, ended.payload, viewModel, binder) {
                 if (newPage != null) landingSettled = true
@@ -204,9 +203,6 @@ fun HomeScreen(
     }
     // while an open folder owns the drag its own edges flip its pages, so home must stay put underneath
     EdgePageFlip(dragController, geometry, pagerState, suspended = { openFolder != null && !folderDrag.leftPanel })
-    // the drop bar outlives the drag by its exit animation, so it keeps the payload it was built for
-    var barSession by remember { mutableStateOf<DragSession?>(null) }
-    if (session != null && barSession?.payload != session.payload) barSession = session
 
     val hovered by remember(dragController) {
         derivedStateOf {
@@ -234,19 +230,6 @@ fun HomeScreen(
             val draggedId = (active.payload as? DragPayload.Existing)?.itemId
             tile.takeIf { (it is FolderTile || it is HomeCell) && it.itemId != draggedId }
         }
-    }
-    // the lifted copy shrinks over the remove and uninstall tiles so it never hides the one it is on.
-    // only a live drag updates it; once released the controller keeps it until the drop settles
-    LaunchedEffect(dragController) {
-        val controller = dragController ?: return@LaunchedEffect
-        var wasOver = false
-        snapshotFlow { controller.session?.let { hovered == DropZone.Remove || hovered == DropZone.Uninstall } }
-            .collect { over ->
-                if (over != null) controller.overDropTarget = over
-                // a tick as the item crosses onto a tile, so letting go there is felt as a choice
-                if (over == true && !wasOver) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                wasOver = over == true
-            }
     }
     // holding an app over a folder opens it, so the app can be placed exactly where it should go
     LaunchedEffect(dragController) {
@@ -420,9 +403,6 @@ fun HomeScreen(
             }
         }
         if (session != null) DropHighlight(hovered, rootOrigin)
-        barSession?.let { bar ->
-            DropBar(bar, visible = session != null, hovered, geometry, onGone = { barSession = null })
-        }
         val resizing = resizingId?.let { id ->
             state.pages.getOrNull(pagerState.currentPage)?.firstOrNull { it.itemId == id } as? WidgetTile
         }
@@ -485,17 +465,6 @@ private fun handleDrop(
                 is DragPayload.NewWidget -> null
             }
             if (dragged == null) onSettled() else viewModel.drop(dragged, zone.target, onSettled)
-        }
-        DropZone.Remove -> {
-            if (payload is DragPayload.Existing) viewModel.remove(payload.itemId, onSettled) else onSettled()
-        }
-        DropZone.Uninstall -> {
-            when (payload) {
-                is DragPayload.Existing -> payload.app?.let(viewModel::uninstall)
-                is DragPayload.NewApp -> viewModel.uninstall(payload.key)
-                is DragPayload.NewWidget -> Unit
-            }
-            onSettled()
         }
         DropZone.None -> onSettled()
     }

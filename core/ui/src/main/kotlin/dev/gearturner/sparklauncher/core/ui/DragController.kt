@@ -1,6 +1,5 @@
 package dev.gearturner.sparklauncher.core.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,12 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import dev.gearturner.sparklauncher.core.model.AppKey
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -41,14 +38,13 @@ sealed interface DragPayload {
     data class Existing(
         val itemId: Long,
         val app: AppKey?,
-        val canUninstall: Boolean,
         val spanX: Int = 1,
         val spanY: Int = 1,
         val isWidget: Boolean = false,
     ) : DragPayload
 
     /** an app pulled out of the drawer, which becomes a new home item */
-    data class NewApp(val key: AppKey, val canUninstall: Boolean) : DragPayload
+    data class NewApp(val key: AppKey) : DragPayload
 
     /** a widget pulled out of the picker; it is bound to the system only once it lands somewhere valid */
     data class NewWidget(val provider: AppKey, val spanX: Int, val spanY: Int) : DragPayload
@@ -109,13 +105,9 @@ class DragController {
     var settling by mutableStateOf<DragSession?>(null)
         private set
 
-    /** set by home while the finger is over a remove or uninstall target, so the lifted copy shrinks out of its way */
-    var overDropTarget by mutableStateOf(false)
-
     val isDragging: Boolean get() = session != null
 
     fun start(session: DragSession) {
-        overDropTarget = false
         settling = null
         this.session = session
     }
@@ -143,14 +135,11 @@ class DragController {
     fun finishSettling(ended: DragSession) {
         if (settling !== ended) return
         settling = null
-        // kept until now so an item dropped on remove stays a chip instead of growing back first
-        overDropTarget = false
     }
 
     fun cancel() {
         session = null
         settling = null
-        overDropTarget = false
     }
 }
 
@@ -158,17 +147,10 @@ val LocalDragController = staticCompositionLocalOf<DragController?> { null }
 
 /**
  * draws the dragged icon above everything, slightly enlarged the way the pixel launcher lifts it.
- * over a remove or uninstall target it shrinks to a small chip under the finger, so a large widget
- * never covers the target it is about to land on. [showLabels] follows the home label setting,
- * since the item is always dropped onto home.
+ * [showLabels] follows the home label setting, since the item is always dropped onto home.
  */
 @Composable
 fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifier = Modifier) {
-    val shrink by animateFloatAsState(
-        if (controller.overDropTarget) 1f else 0f,
-        MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "drag_shrink",
-    )
     val settling = controller.settling
     // a widget's setup screen can hold its drop open for a long time, so the copy only waits so long
     LaunchedEffect(settling) {
@@ -181,14 +163,6 @@ fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifie
     val density = LocalDensity.current
     val widthDp = with(density) { session.sizePx.width.toDp() }
     val heightDp = with(density) { session.sizePx.height.toDp() }
-    val chipPx = with(density) { CHIP_SIZE.toPx() }
-    val longest = maxOf(session.sizePx.width, session.sizePx.height)
-    val chipScale = if (longest > 0f) minOf(LIFT_SCALE, chipPx / longest) else LIFT_SCALE
-    // shrinking toward the grab point keeps the copy under the finger; lifted, it grows from its center as before
-    val origin = TransformOrigin(
-        lerp(0.5f, grabFraction(session.grabOffset.x, session.sizePx.width), shrink),
-        lerp(0.5f, grabFraction(session.grabOffset.y, session.sizePx.height), shrink),
-    )
     Box(modifier = modifier.fillMaxSize()) {
         val lifted = Modifier
             .offset {
@@ -197,10 +171,8 @@ fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifie
             }
             .size(widthDp, heightDp)
             .graphicsLayer {
-                val scale = lerp(LIFT_SCALE, chipScale, shrink)
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = origin
+                scaleX = LIFT_SCALE
+                scaleY = LIFT_SCALE
                 shadowElevation = 12f
             }
         val icon = session.icon
@@ -214,7 +186,7 @@ fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifie
             Box(modifier = lifted.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.largeIncreased))
         }
         val label = session.label
-        if (showLabels && label != null && shrink < 1f) {
+        if (showLabels && label != null) {
             val gap = with(LocalDensity.current) { LABEL_GAP.toPx() }
             val labelWidthPx = with(LocalDensity.current) { LABEL_WIDTH.toPx() }
             Box(
@@ -226,8 +198,7 @@ fun DragLayer(controller: DragController, showLabels: Boolean, modifier: Modifie
                         val left = topLeft.x + session.sizePx.width / 2f - labelWidthPx / 2f
                         IntOffset(left.roundToInt(), (iconBottom + gap).roundToInt())
                     }
-                    .width(LABEL_WIDTH)
-                    .graphicsLayer { alpha = 1f - shrink.coerceIn(0f, 1f) },
+                    .width(LABEL_WIDTH),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 IconLabel(label, LabelStyle.OnWallpaper)
@@ -243,9 +214,3 @@ private const val LIFT_SCALE = 1.1f
 
 /** the longest a released copy stays up while its drop is written; home settles well within this */
 private const val SETTLE_HOLD_MS = 400L
-
-/** the longest side of the lifted copy while it sits over a remove or uninstall target */
-private val CHIP_SIZE = 48.dp
-
-/** where along one side the finger grabbed, as a fraction; a zero length side falls back to its middle */
-private fun grabFraction(grab: Float, length: Float): Float = if (length > 0f) (grab / length).coerceIn(0f, 1f) else 0.5f

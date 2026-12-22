@@ -1,49 +1,21 @@
 package dev.gearturner.sparklauncher.feature.workspace
 
-import dev.gearturner.sparklauncher.core.design.SparkSymbols
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 import dev.gearturner.sparklauncher.core.design.LauncherTokens
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.gearturner.sparklauncher.core.model.CellPlacement
@@ -60,27 +32,20 @@ import kotlin.math.roundToInt
 internal sealed interface DropZone {
     /** [highlight] is the cell's rectangle in root coordinates, for the hover outline */
     data class Cell(val target: DropTarget, val highlight: Rect) : DropZone
-    data object Remove : DropZone
-    data object Uninstall : DropZone
     data object None : DropZone
 }
 
 /** what a release feels like under the finger: accepted, or handed back */
 internal enum class DropFeedback { Confirm, Reject }
 
-/**
- * whether a drop took. a spot on the grid always takes the item; remove takes only something already
- * placed and uninstall only an app; anywhere else sends the item back where it came from.
- */
-internal fun dropFeedback(zone: DropZone, placed: Boolean, widget: Boolean): DropFeedback = when (zone) {
+/** whether a drop took. a spot on the grid or dock takes the item; anywhere else sends it back where it came from */
+internal fun dropFeedback(zone: DropZone): DropFeedback = when (zone) {
     is DropZone.Cell -> DropFeedback.Confirm
-    DropZone.Remove -> if (placed) DropFeedback.Confirm else DropFeedback.Reject
-    DropZone.Uninstall -> if (widget) DropFeedback.Reject else DropFeedback.Confirm
     DropZone.None -> DropFeedback.Reject
 }
 
 /**
- * where the home grid, dock, and drop bar sit on screen, refreshed on every layout. drag math reads
+ * where the home grid and dock sit on screen, refreshed on every layout. drag math reads
  * it directly instead of through compose state because it changes only when the layout does.
  */
 @Stable
@@ -92,8 +57,6 @@ internal class HomeGeometry {
     var rows: Int = 1
     var dockBounds: Rect? = null
     var dockSlots: Int = 0
-    var removeBounds: Rect? = null
-    var uninstallBounds: Rect? = null
     /** when on, drops snap to half cells instead of whole ones */
     var subgrid: Boolean = false
     /** the placement of an icon or folder covering a half cell spot on a page, so a drop over it can merge */
@@ -135,8 +98,6 @@ internal class HomeGeometry {
      * targets that item's exact spot, so merging works the same with or without subgrid positioning.
      */
     fun resolve(finger: Offset, itemTopLeft: Offset, page: Int, payload: DragPayload): DropZone {
-        if (removeBounds?.contains(finger) == true && payload is DragPayload.Existing) return DropZone.Remove
-        if (uninstallBounds?.contains(finger) == true && payload.canUninstall()) return DropZone.Uninstall
         when (payload) {
             is DragPayload.NewWidget -> return resolveBlock(itemTopLeft, page, payload.spanX * SUBGRID, payload.spanY * SUBGRID)
             is DragPayload.Existing -> if (payload.isWidget) return resolveBlock(itemTopLeft, page, payload.spanX, payload.spanY)
@@ -211,147 +172,8 @@ internal class HomeGeometry {
     }
 }
 
-internal fun DragPayload.canUninstall(): Boolean = when (this) {
-    is DragPayload.Existing -> canUninstall
-    is DragPayload.NewApp -> canUninstall
-    is DragPayload.NewWidget -> false
-}
-
-/**
- * the remove and uninstall targets while something is being dragged, drawn as quick settings style
- * tiles: tonal pills that morph to a squarer, error colored shape when the finger is over them. they
- * slide in from the top and back out, and the caller keeps the bar composed until [onGone] reports
- * the exit has finished.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun DropBar(
-    session: DragSession,
-    visible: Boolean,
-    hovered: DropZone,
-    geometry: HomeGeometry,
-    onGone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val motion = MaterialTheme.motionScheme
-    // the fade runs on an effects spring and the slide, being movement, on a spatial one
-    val appear = remember { Animatable(0f) }
-    val slide = remember { Animatable(0f) }
-    val latestOnGone by rememberUpdatedState(onGone)
-    LaunchedEffect(visible) {
-        val target = if (visible) 1f else 0f
-        coroutineScope {
-            launch { appear.animateTo(target, motion.fastEffectsSpec()) }
-            launch { slide.animateTo(target, motion.fastSpatialSpec()) }
-        }
-        if (!visible) latestOnGone()
-    }
-    val density = LocalDensity.current
-    val halfGapPx = with(density) { TILE_GAP.toPx() / 2f }
-    val slopPx = with(density) { TILE_HIT_SLOP.toPx() }
-    val slidePx = with(density) { BAR_SLIDE.toPx() }
-    val showRemove = session.payload is DragPayload.Existing
-    val showUninstall = session.payload.canUninstall()
-    if (!showRemove) geometry.removeBounds = null
-    if (!showUninstall) geometry.uninstallBounds = null
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                alpha = appear.value.coerceIn(0f, 1f)
-                translationY = -slidePx * (1f - slide.value)
-            }
-            .statusBarsPadding()
-            .padding(horizontal = BAR_SIDE_PADDING, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.CenterHorizontally),
-    ) {
-        // a lone tile takes the width of one of a pair, like a half width quick settings tile
-        val tileModifier = if (showRemove && showUninstall) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
-        if (showRemove) {
-            DropBarTile(
-                label = stringResource(R.string.workspace_remove),
-                icon = SparkSymbols.Close,
-                active = hovered == DropZone.Remove,
-                onBounds = { geometry.removeBounds = dropTargetHitRect(it, halfGapPx, slopPx) },
-                modifier = tileModifier,
-            )
-        }
-        if (showUninstall) {
-            DropBarTile(
-                label = stringResource(R.string.workspace_uninstall),
-                icon = SparkSymbols.Delete,
-                active = hovered == DropZone.Uninstall,
-                onBounds = { geometry.uninstallBounds = dropTargetHitRect(it, halfGapPx, slopPx) },
-                modifier = tileModifier,
-            )
-        }
-    }
-}
-
-/**
- * the area that counts as over a tile: from the top of the screen down past the tile, so a quick
- * flick upward still lands, and out to the middle of the gap beside it so there is no dead strip.
- */
-internal fun dropTargetHitRect(tile: Rect, halfGapPx: Float, bottomSlopPx: Float): Rect =
-    Rect(tile.left - halfGapPx, 0f, tile.right + halfGapPx, tile.bottom + bottomSlopPx)
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DropBarTile(label: String, icon: ImageVector, active: Boolean, onBounds: (Rect) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    val container by animateColorAsState(if (active) colors.error else colors.surfaceContainerHigh, motion.fastEffectsSpec(), label = "tile_container")
-    val content by animateColorAsState(if (active) colors.onError else colors.onSurface, motion.fastEffectsSpec(), label = "tile_content")
-    val iconPlate by animateColorAsState(
-        if (active) colors.onError.copy(alpha = ACTIVE_ICON_PLATE_ALPHA) else colors.surfaceContainerHighest,
-        motion.fastEffectsSpec(),
-        label = "tile_icon_plate",
-    )
-    // the tile squares off when it is the target, the same shape change quick settings tiles make
-    val corner by animateDpAsState(if (active) ACTIVE_CORNER else TILE_HEIGHT / 2, motion.fastSpatialSpec(), label = "tile_corner")
-    val scale by animateFloatAsState(if (active) ACTIVE_TILE_SCALE else 1f, motion.fastSpatialSpec(), label = "tile_scale")
-    Row(
-        modifier = modifier
-            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .height(TILE_HEIGHT)
-            .background(container, RoundedCornerShape(corner))
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(ICON_PLATE_SIZE)
-                .background(iconPlate, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            label,
-            color = content,
-            style = MaterialTheme.typography.titleSmallEmphasized,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /** how far in from each side of an icon, in half cells, a finger must be to merge with it */
 private const val MERGE_INSET = 0.5f
-private val TILE_HEIGHT = 64.dp
-private val TILE_GAP = 8.dp
-private val BAR_SIDE_PADDING = 16.dp
-private val ICON_PLATE_SIZE = 40.dp
-private val ACTIVE_CORNER = 20.dp
-private val TILE_HIT_SLOP = 32.dp
-private val BAR_SLIDE = 24.dp
-private const val ACTIVE_TILE_SCALE = 1.04f
-private const val ACTIVE_ICON_PLATE_ALPHA = 0.16f
 
 /** a tint on the cell the dragged icon would land in, in the theme's accent so it shows on any wallpaper */
 @Composable
