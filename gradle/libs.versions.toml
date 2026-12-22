@@ -2,7 +2,7 @@
 agp = "9.5.3"
 # held at 2.4: hilt 2.61 cannot read kotlin 2.5 class metadata yet
 kotlin = "2.4.21"
-ksp = "2.3.13"
+ksp = "2.3.16"
 hilt = "2.61"
 compose-bom = "2026.12.00"
 # pinned past the bom: the expressive menus, segmented lists, and expressive theme ship in 1.5, which
