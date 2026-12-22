@@ -59,7 +59,7 @@ class WorkspaceJanitor @Inject constructor(
             // only the layout on screen is synced; the other class's catches up when it is shown, because
             // a fold changes the screen class and fires this again
             combine(settings.settings, apps.apps.filterNotNull(), overrides.overrides, screens.screenClass) { current, installed, appOverrides, screenClass ->
-                if (current.homeMode != HomeMode.HOME_ONLY) return@combine null
+                if (!current.fillsHomeWithApps) return@combine null
                 val collator = Collator.getInstance()
                 // hidden apps, apps the user removed, and private apps stay off home in this mode
                 val visible = installed.filter { it.canLeaveDrawer }

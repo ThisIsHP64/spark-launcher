@@ -13,12 +13,18 @@ Spark Launcher is my take on the perfect Android launcher: fast and clean in the
 - **No internet permission.** Spark cannot send anything off your device. A unit test fails the build if the internet permission, or any of a few other tracking related permissions, ever appear in the merged manifest.
 - No ads, analytics, tracking, crash reporters, Google Play Services, paywalls, or AI features.
 - Release builds write nothing to the system log. The build strips every logging call, so nothing about your apps can show up in logcat.
-- Optional access (contacts in search, notification access for dots, and the gesture accessibility service) is only requested when you enable the feature that needs it.
+- Optional access (contacts in search, notification access for dots, and the gesture accessibility service) is only requested when you enable the feature that needs it, either in settings or from its page in the introduction. Each page says what Spark can see before it asks, and every one can be skipped.
 - Notification dots only check which apps have notifications and, with counts on, how many. Spark never reads or keeps what they say. The accessibility service is configured so it cannot read the screen.
 - Searching the web is a hand off: tapping the row, or pressing enter when nothing on the phone matched, passes what you typed to your own search app or browser. Spark sends nothing itself, and the row can be switched off.
 - The only other permissions are three normal ones granted at install. One lets a gesture open the notification shade, one hands uninstalls to the system's own confirmation screen, and one lets Spark, while it is your home app, show private space so you can lock and unlock it.
 
 ## Features
+
+### Introduction
+
+- A short introduction, shown once on a new install or after updating from a version without it: choose a home layout, then practice swiping up, swiping down, opening an app's menu, making a folder, and opening the home menu on a small practice phone
+- Optional pages for notification dots (with or without counts), contacts in search, and the accessibility service
+- Every page can be skipped, and the whole introduction can be replayed from About in Spark Settings
 
 ### Home screen
 

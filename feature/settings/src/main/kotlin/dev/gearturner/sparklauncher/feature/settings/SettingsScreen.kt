@@ -131,7 +131,7 @@ private enum class SettingsPage { MAIN, LOOK, HOME, DRAWER, HIDDEN_APPS, PINNED_
 /** a short list of sections, each its own page, so no single page grows into a wall of options */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewModel) {
+internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewModel, onReplayIntroduction: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
     var license by rememberSaveable { mutableStateOf(LicenseKind.GPL3) }
     val parent = page.parent(license)
@@ -252,7 +252,12 @@ internal fun SettingsScreen(settings: LauncherSettings, viewModel: SettingsViewM
                         SettingsPage.PINNED_SHORTCUTS -> pinnedShortcutsPage(pinnedShortcuts, viewModel.hasShortcutAccess, viewModel::deleteShortcut)
                         SettingsPage.GESTURES -> gesturesPage(settings, viewModel)
                         SettingsPage.SEARCH -> searchPage(settings, viewModel)
-                        SettingsPage.ABOUT -> aboutPage(onOpenLicense = openLicense, onOpenLibraries = { page = SettingsPage.LIBRARIES }, notify = notify)
+                        SettingsPage.ABOUT -> aboutPage(
+                            onOpenLicense = openLicense,
+                            onOpenLibraries = { page = SettingsPage.LIBRARIES },
+                            onReplayIntroduction = onReplayIntroduction,
+                            notify = notify,
+                        )
                         SettingsPage.LIBRARIES -> librariesPage(openLicense)
                         SettingsPage.LICENSE -> licenseTextPage(licenseParagraphs)
                     }

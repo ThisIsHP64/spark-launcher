@@ -14,6 +14,7 @@ class HiltViewModelsTest {
         "dev.gearturner.sparklauncher.feature.drawer.DrawerViewModel",
         "dev.gearturner.sparklauncher.feature.widgets.WidgetPickerViewModel",
         "dev.gearturner.sparklauncher.feature.settings.SettingsViewModel",
+        "dev.gearturner.sparklauncher.feature.onboarding.OnboardingViewModel",
     )
 
     @Test

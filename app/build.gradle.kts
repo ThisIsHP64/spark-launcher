@@ -57,6 +57,7 @@ dependencies {
     implementation(project(":feature:drawer"))
     implementation(project(":feature:widgets"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:onboarding"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

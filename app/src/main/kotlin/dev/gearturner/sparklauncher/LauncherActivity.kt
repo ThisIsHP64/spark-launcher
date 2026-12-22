@@ -16,11 +16,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gearturner.sparklauncher.core.data.ScreenClassSource
 import dev.gearturner.sparklauncher.core.data.SettingsRepository
+import dev.gearturner.sparklauncher.feature.onboarding.OnboardingScreen
 import dev.gearturner.sparklauncher.feature.settings.SettingsActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.util.Consumer
@@ -136,7 +140,17 @@ class LauncherActivity : ComponentActivity() {
                     LocalNotificationCounts provides counts.takeIf { loaded.notificationDots && loaded.notificationCounts },
                 ) {
                     ProvideIconStyle(loaded) {
-                        LauncherRoot(homePresses = homePressEvents, onOpenSettings = ::openSettings)
+                        // home is not composed until the introduction ends, so its starter layout lands
+                        // in the layout chosen there; it then appears behind the fading introduction
+                        val introducing = !loaded.onboardingDone
+                        if (!introducing) LauncherRoot(homePresses = homePressEvents, onOpenSettings = ::openSettings)
+                        AnimatedVisibility(
+                            visible = introducing,
+                            enter = EnterTransition.None,
+                            exit = fadeOut(MaterialTheme.motionScheme.slowEffectsSpec()),
+                        ) {
+                            OnboardingScreen(onFinished = {})
+                        }
                     }
                 }
             }

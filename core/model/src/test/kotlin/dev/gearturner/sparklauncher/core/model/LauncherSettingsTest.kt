@@ -21,4 +21,20 @@ class LauncherSettingsTest {
         val back = json.decodeFromString(LauncherSettings.serializer(), json.encodeToString(LauncherSettings.serializer(), settings))
         assertEquals(settings, back)
     }
+
+    @Test
+    fun theIntroductionIsDueOnNewInstallsAndUpdatesUntilItIsDone() {
+        assertEquals(false, LauncherSettings().onboardingDone)
+        val updated = json.decodeFromString(LauncherSettings.serializer(), """{"defaultLayoutApplied":true}""")
+        assertEquals(false, updated.onboardingDone)
+        val saved = json.encodeToString(LauncherSettings.serializer(), updated.copy(onboardingDone = true))
+        assertTrue(json.decodeFromString(LauncherSettings.serializer(), saved).onboardingDone)
+    }
+
+    @Test
+    fun homeIsOnlyFilledWithAppsAfterTheStarterLayout() {
+        assertEquals(false, LauncherSettings(homeMode = HomeMode.HOME_ONLY).fillsHomeWithApps)
+        assertTrue(LauncherSettings(homeMode = HomeMode.HOME_ONLY, defaultLayoutApplied = true).fillsHomeWithApps)
+        assertEquals(false, LauncherSettings(defaultLayoutApplied = true).fillsHomeWithApps)
+    }
 }

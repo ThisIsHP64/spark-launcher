@@ -130,6 +130,11 @@ data class LauncherSettings(
     val paletteStyle: PaletteStyleOption = PaletteStyleOption.TONAL_SPOT,
     /** set once the starter layout is written so clearing the home screen does not bring it back */
     val defaultLayoutApplied: Boolean = false,
+    /**
+     * set once the introduction is finished or skipped, and the only thing that decides whether home
+     * shows it. files from before it existed lack this, so anyone updating sees the introduction once too.
+     */
+    val onboardingDone: Boolean = false,
     val gestures: GestureSettings = GestureSettings(),
     /** off until the user grants contacts access, so search never reads contacts unasked */
     val searchContacts: Boolean = false,
@@ -153,6 +158,12 @@ data class LauncherSettings(
         iconPack = iconPack?.takeIf { it.isNotBlank() && it.length <= MAX_PACKAGE_LENGTH },
         gestures = gestures.sanitized(),
     )
+
+    /**
+     * whether home is kept filled with every app. it waits for the starter layout, which is only
+     * written to an empty home, so filling home first would leave the dock without its apps.
+     */
+    val fillsHomeWithApps: Boolean get() = homeMode == HomeMode.HOME_ONLY && defaultLayoutApplied
 
     /** the grid counts [screenClass] uses */
     fun grid(screenClass: ScreenClass): GridProfile = when (screenClass) {

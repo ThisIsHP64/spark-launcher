@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_progress">Step %1$d of %2$d</string>
+
+    <string name="onboarding_welcome_title">Welcome to Spark</string>
+    <string name="onboarding_welcome_body">A fast, private home screen that works the way you like. Take a minute to set it up and learn the basics.</string>
+    <string name="onboarding_welcome_start">Get started</string>
+
+    <string name="onboarding_layout_title">Choose your home screen</string>
+    <string name="onboarding_layout_body">You can switch at any time in Spark Settings. Each layout is kept separately.</string>
+    <string name="onboarding_layout_drawer">App drawer</string>
+    <string name="onboarding_layout_drawer_summary">Keep your favorites on home and swipe up for the rest</string>
+    <string name="onboarding_layout_home_only">All apps on home</string>
+    <string name="onboarding_layout_home_only_summary">Every app sits on home, and swiping up opens search</string>
+
+    <string name="onboarding_lesson_drawer_title">Swipe up for your apps</string>
+    <string name="onboarding_lesson_drawer_body">Swipe up anywhere on home to open the app drawer, then type to search.</string>
+    <string name="onboarding_lesson_search_title">Swipe up to search</string>
+    <string name="onboarding_lesson_search_body">Every app is already on home, so swiping up anywhere opens search.</string>
+    <string name="onboarding_lesson_notifications_title">Swipe down for notifications</string>
+    <string name="onboarding_lesson_notifications_body">Swipe down anywhere on home, with no need to reach for the top of the screen.</string>
+    <string name="onboarding_lesson_app_menu_title">Touch and hold an app</string>
+    <string name="onboarding_lesson_app_menu_body">Its menu has shortcuts, swipe actions, renaming, and more.</string>
+    <string name="onboarding_lesson_folder_title">Make a folder</string>
+    <string name="onboarding_lesson_folder_body">Hold an app, then drop it on another to make a folder, or anywhere else to move it.</string>
+    <string name="onboarding_lesson_home_menu_title">Hold an empty spot</string>
+    <string name="onboarding_lesson_home_menu_body">This is where you find widgets, wallpaper, and Spark Settings.</string>
+
+    <string name="onboarding_try">Try it</string>
+    <string name="onboarding_your_turn">Your turn, use the phone above</string>
+    <string name="onboarding_try_passed">Nice, you\'ve got it</string>
+    <string name="onboarding_retry_swipe_up">Almost, swipe a little further up</string>
+    <string name="onboarding_retry_swipe_down">Almost, swipe a little further down</string>
+    <string name="onboarding_retry_app_menu">Hold still on the highlighted app a little longer</string>
+    <string name="onboarding_retry_folder">Hold the highlighted app, then drop it right on the other one</string>
+    <string name="onboarding_retry_home_menu">Hold still where there is no app a little longer</string>
+    <string name="onboarding_phone_description">Practice phone</string>
+    <string name="onboarding_phone_action">do the gesture</string>
+
+    <string name="onboarding_dots_title">Notification dots</string>
+    <string name="onboarding_dots_body">See at a glance which apps have something new. Spark only checks which apps have notifications and, if you turn on counts, how many. It never reads or keeps what they say.</string>
+    <string name="onboarding_dots_counts">Show counts</string>
+    <string name="onboarding_dots_counts_summary">See how many in each dot</string>
+    <string name="onboarding_dots_ask">Allow notification access</string>
+    <string name="onboarding_dots_on">Dots are on</string>
+    <string name="onboarding_contacts_title">Contacts in search</string>
+    <string name="onboarding_contacts_body">Find people as you type their name. Names are only read on your phone while you search. Nothing is stored or sent anywhere.</string>
+    <string name="onboarding_contacts_ask">Allow contacts</string>
+    <string name="onboarding_contacts_on">Contacts are on</string>
+    <string name="onboarding_contacts_refused">Contacts access is off. If Android no longer asks, you can allow it under Permissions in Spark\'s app info.</string>
+    <string name="onboarding_service_title">Accessibility service</string>
+    <string name="onboarding_service_body">Only needed for gestures that lock the screen or show recent apps, so most people can skip it. Spark\'s service cannot read the screen or what you type. Choose your gestures in Spark Settings, under Gestures.</string>
+    <string name="onboarding_service_ask">Open accessibility settings</string>
+    <string name="onboarding_service_on">The service is on</string>
+    <string name="onboarding_access_turn_on">Turn on</string>
+    <string name="onboarding_access_restricted">Did Android block it? Open Spark\'s app info, tap the three dots at the top, choose Allow restricted settings, then try again here.</string>
+    <string name="onboarding_access_app_info">Open app info</string>
+    <string name="onboarding_access_no_page">This phone has no settings page for this, so it can\'t be turned on here.</string>
+
+    <string name="onboarding_done_title">You\'re all set</string>
+    <string name="onboarding_done_body">You can replay this introduction any time from About in Spark Settings.</string>
+    <string name="onboarding_done_finish">Go to home</string>
+    <string name="onboarding_done_close">Done</string>
+</resources>
